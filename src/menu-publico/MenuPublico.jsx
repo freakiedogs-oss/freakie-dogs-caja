@@ -8,6 +8,7 @@ import { useState, useEffect, useMemo, useCallback, useRef, Fragment, Suspense, 
 import { db } from '../supabase'
 import { URL_DELIVERY } from '../config'
 import { NEGOCIO, BANNERS } from './catalogoBuho'
+import TemaNavidad from './TemaNavidad'
 
 // Leaflet pesa ~150 KB y solo lo necesita el ~30% de clientes cuyo GPS falla.
 // Cargarlo aparte mantiene liviano el menú, que es lo primero que ve la gente.
@@ -495,6 +496,7 @@ export default function MenuPublico() {
 
   return (
     <div className="mp-page">
+      <TemaNavidad />
       <div className="mp-container">
 
         {/* HERO BANNER */}

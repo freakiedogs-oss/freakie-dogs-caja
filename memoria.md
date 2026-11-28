@@ -1,5 +1,10 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 28-Nov-2026 — 🎄 Tema navideño del menú de domicilios
+- `src/menu-publico/TemaNavidad.jsx` (montado en MenuPublico dentro de `.mp-page`): se activa solo del 1-dic al 6-ene (hora SV); `?tema=navidad` lo fuerza, `?tema=no` lo apaga. Decora por DOM sin tocar la estructura: borde bastón de caramelo, luces, esferas que se mecen, gorro de Santa en el logo, cinta «¡Feliz Freakie Navidad! — Tu antojo navideño, calientito hasta tu casa», guirnalda bajo las pestañas, nieve sobre las tarjetas, nieve cayendo (canvas) y trineo de Santa cada 25 s. Con «reducir movimiento»: sin nieve ni trineo.
+- Imágenes Higgsfield (gpt_image_2_6, fondo transparente) recortadas a webp en `public/navidad/{trineo,luces,gorro}.webp`.
+- Cesar descartó que tocar el trineo diera premio («estamos regalando producto»): es solo decorativo.
+
 ## 27-Nov-2026 (noche) — Seguimiento SIN minutos estimados
 - Cesar: viendo el mapa cerca, «Llega en ~14 min» se siente eterno; las apps no lo ponen. El píldora ahora dice solo «🛵 {motorista} lleva tu pedido» (TrackingPedido.jsx). `tracking_pedido` sigue devolviendo `eta_min`/`eta_trafico` pero el front no los muestra.
 - `ruta-viva` v2 pasa a `TRAFFIC_UNAWARE` (SKU Essentials, 10,000 gratis/mes, compartido con `distancia-ruta`); el contador en `google_maps_uso` ahora es sku `routes_essentials` (migración 20261127n). La ruta por calles en el mapa se mantiene.
