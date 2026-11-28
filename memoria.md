@@ -1,5 +1,10 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 28-Nov-2026 — 🎁 «Regalo Sorpresa» (ruleta $1) — demo para compartir
+- `public/demo-regalo-sorpresa.html`: copia estática de la pantalla de seguimiento (estilos de tracking.css) con un pedido de ejemplo y la ruleta. Solo vista previa (noindex), no toca la base.
+- Diseño acordado con Cesar: se compra como producto ($1); la ruleta aparece DESPUÉS de pagar, en el seguimiento (sin «agregar» ni «volver a girar»); el premio lo decide el servidor y queda en el pedido. Rueda con pines que golpean la flecha y desacelera ~8 s.
+- Costos (Cesar): sticker $0.50, pin $6, Adivina la Marca $4, gorra $25 (no hay llaveros). Probabilidades propuestas: sticker 88.8%, 2 stickers 6%, Adivina 3%, pin 2%, gorra 0.2% → costo esperado $0.79/giro. Propuesta extra: «fondo» acumulado que solo deja salir premios caros si alcanza para pagarlos. Pendiente de aprobar para programarlo de verdad.
+
 ## 28-Nov-2026 — 🎄 Tema navideño del menú de domicilios
 - `src/menu-publico/TemaNavidad.jsx` (montado en MenuPublico dentro de `.mp-page`): se activa solo del 1-dic al 6-ene (hora SV); `?tema=navidad` lo fuerza, `?tema=no` lo apaga. Decora por DOM sin tocar la estructura: borde bastón de caramelo, luces, esferas que se mecen, gorro de Santa en el logo, cinta «¡Feliz Freakie Navidad! — Tu antojo navideño, calientito hasta tu casa», guirnalda bajo las pestañas, nieve sobre las tarjetas, nieve cayendo (canvas) y trineo de Santa cada 25 s. Con «reducir movimiento»: sin nieve ni trineo.
 - Imágenes Higgsfield (gpt_image_2_6, fondo transparente) recortadas a webp en `public/navidad/{trineo,luces,gorro}.webp`.
