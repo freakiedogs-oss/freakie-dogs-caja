@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#E63946"><title>Regalo Sorpresa · vista previa · Freakie Dogs</title>
+<meta property="og:title" content="Regalo Sorpresa — vista previa"><meta property="og:description" content="Girá la ruleta 🎁 (prueba interna de Freakie Dogs)">
+<link rel="icon" href="/icon.png"><style>/* ── Tracking del pedido — pantalla del cliente ── */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+body { background: #f0efec; color: #1a1416; }
+
+.tk-page { min-height: 100vh; padding: 0 0 30px; }
+.tk-wrap { max-width: 560px; margin: 0 auto; background: #fff; min-height: 100vh; padding-bottom: 20px; }
+
+.tk-marca {
+  background: #E63946; color: #fff; text-align: center;
+  font-weight: 900; letter-spacing: .04em; font-size: 15px; padding: 12px;
+}
+
+/* Hero de estado */
+.tk-hero { text-align: center; padding: 30px 22px 22px; }
+.tk-hero-ic { font-size: 60px; line-height: 1; margin-bottom: 10px; animation: tk-pop .4s ease-out; }
+@keyframes tk-pop { from { transform: scale(.6); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+.tk-hero-t { font-size: 24px; font-weight: 850; letter-spacing: -.02em; }
+.tk-hero-s { font-size: 14px; color: #7a7278; margin-top: 5px; }
+.tk-eta {
+  display: inline-block; margin-top: 14px; background: #fff4e0; border: 1px solid #f4b942;
+  color: #7a5200; font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 999px;
+}
+
+/* Mapa */
+.tk-mapa { height: 260px; width: 100%; }
+.tk-mapa-ph {
+  height: 90px; display: flex; align-items: center; justify-content: center;
+  background: #faf8f6; color: #999; font-size: 13px; border-block: 1px solid #eee;
+}
+
+/* Línea de tiempo */
+.tk-pasos { list-style: none; padding: 20px 22px 8px; display: flex; flex-direction: column; gap: 0; }
+.tk-paso { display: flex; align-items: center; gap: 12px; padding: 9px 0; position: relative; opacity: .38; }
+.tk-paso::before {
+  content: ''; position: absolute; left: 15px; top: 30px; bottom: -9px; width: 2px; background: #e6e0da;
+}
+.tk-paso:last-child::before { display: none; }
+.tk-paso.hecho, .tk-paso.activo { opacity: 1; }
+.tk-paso.hecho::before { background: #2f9e57; }
+.tk-punto {
+  width: 32px; height: 32px; flex: 0 0 32px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 15px;
+  background: #f0ecea; border: 2px solid #e6e0da; z-index: 1;
+}
+.tk-paso.hecho .tk-punto { background: #2f9e57; border-color: #2f9e57; color: #fff; font-weight: 800; }
+.tk-paso.activo .tk-punto { background: #fff; border-color: #E63946; box-shadow: 0 0 0 4px rgba(230,57,70,.15); }
+.tk-paso-t { font-size: 14.5px; font-weight: 600; }
+.tk-paso.activo .tk-paso-t { color: #E63946; font-weight: 800; }
+
+/* Resumen */
+.tk-card { margin: 12px 18px; border: 1px solid #eee; border-radius: 14px; padding: 15px; }
+.tk-card-h { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 14px; margin-bottom: 10px; }
+.tk-total { color: #E63946; }
+.tk-items { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.tk-items li { font-size: 13.5px; color: #4a4448; }
+.tk-qty { color: #999; font-weight: 700; margin-right: 3px; }
+.tk-dir { font-size: 12.5px; color: #8a8288; margin-top: 9px; }
+
+.tk-gracias {
+  text-align: center; padding: 22px; font-size: 16px; font-weight: 800; line-height: 1.6;
+}
+.tk-gracias span { display: block; font-size: 13px; font-weight: 500; color: #8a8288; margin-top: 2px; }
+
+.tk-cargando, .tk-error { text-align: center; padding: 60px 24px; color: #8a8288; font-size: 14px; }
+.tk-spin {
+  display: inline-block; width: 22px; height: 22px; vertical-align: -5px; margin-right: 8px;
+  border: 3px solid #eee; border-top-color: #E63946; border-radius: 50%; animation: tk-rot .8s linear infinite;
+}
+@keyframes tk-rot { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .tk-spin { animation-duration: 2.4s } .tk-hero-ic { animation: none } }
+
+.tk-foot { text-align: center; font-size: 11.5px; color: #b0a8ae; padding: 16px; }
+
+/* ── Zona de juego (Fase 7) ── */
+.jg { margin: 16px 18px 6px; border: 1px solid #eee; border-radius: 16px; overflow: hidden; }
+.jg-head { padding: 14px 15px 10px; background: linear-gradient(135deg,#2b1055,#7b2d8e); color: #fff; }
+.jg-t { font-size: 16px; font-weight: 850; }
+.jg-s { font-size: 12px; opacity: .85; margin-top: 3px; line-height: 1.45; }
+.jg-s b { color: #ffd54a; }
+
+.jg-play {
+  display: block; width: calc(100% - 24px); margin: 12px; padding: 14px;
+  border: none; border-radius: 12px; background: #E63946; color: #fff;
+  font-size: 15px; font-weight: 800; cursor: pointer;
+}
+.jg-box { position: relative; }
+.jg-canvas { display: block; width: 100%; height: 240px; touch-action: none; background: #2b1055; }
+.jg-load { height: 240px; display: grid; place-items: center; color: #999; font-size: 13px; }
+.jg-hint {
+  position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+  font-size: 11.5px; color: rgba(255,255,255,.85); background: rgba(0,0,0,.35);
+  padding: 4px 10px; border-radius: 999px; pointer-events: none;
+}
+.jg-fin { padding: 12px; background: #faf8f6; display: flex; flex-direction: column; gap: 9px; }
+.jg-fin-t { font-size: 14px; text-align: center; }
+.jg-fin-t b { color: #E63946; font-size: 18px; }
+.jg-fin-row { display: flex; gap: 8px; }
+.jg-input {
+  flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 14px;
+}
+.jg-btn {
+  padding: 10px 14px; border: none; border-radius: 10px; background: #E63946; color: #fff;
+  font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.jg-btn:disabled { background: #ccc; }
+.jg-btn.ghost { background: #eee; color: #444; flex: 1; }
+.jg-btn.share { background: #1a1416; flex: 1.4; }
+.jg-ok { text-align: center; font-size: 14px; color: #2f9e57; font-weight: 700; }
+.jg-err { text-align: center; font-size: 13px; color: #E63946; }
+
+.jg-lb { padding: 12px 14px 14px; }
+.jg-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.jg-tabs button {
+  flex: 1; padding: 7px; border: none; border-radius: 8px; background: #f0ecea;
+  color: #8a8288; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.jg-tabs button.on { background: #1a1416; color: #fff; }
+.jg-rank { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.jg-rank li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; font-size: 13.5px; }
+.jg-rank li.top { background: #fff8e6; }
+.jg-pos { width: 22px; text-align: center; font-weight: 800; color: #b0a8ae; }
+.jg-rank li.top .jg-pos { color: inherit; }
+.jg-alias { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jg-score { font-weight: 800; color: #E63946; font-variant-numeric: tabular-nums; }
+.jg-vacio { font-size: 12.5px; color: #8a8288; text-align: center; padding: 14px 4px; }
+.jg-premio { font-size: 11.5px; color: #8a8288; text-align: center; margin-top: 10px; line-height: 1.5; }
+
+/* Reglas del concurso y guardado de marca */
+.jg-reglas {
+  font-size: 11.5px; line-height: 1.5; margin-top: 7px;
+  background: rgba(255,255,255,.12); border-radius: 8px; padding: 7px 9px;
+}
+.jg-reglas b { color: #ffd54a; }
+.jg-fin-sub { font-size: 12.5px; color: #8a8288; text-align: center; margin-top: -3px; }
+
+/* ── Invitación al juego: hot dog corriendo ── */
+.tk-invita {
+  display: block; width: calc(100% - 36px); margin: 4px 18px 0; padding: 0;
+  border: none; border-radius: 14px; overflow: hidden; cursor: pointer;
+  background: linear-gradient(135deg, #2b1055, #7b2d8e 55%, #e0563f);
+  box-shadow: 0 6px 18px rgba(123,45,142,.28);
+  text-align: left; font: inherit; color: #fff;
+}
+.tk-invita:active { transform: scale(.99); }
+
+/* pista con suelo a rayas de feria */
+.tk-invita-pista {
+  position: relative; height: 42px; overflow: hidden;
+  background-image: repeating-linear-gradient(90deg, #e63946 0 14px, #f7f2ea 14px 28px);
+  background-size: 28px 5px; background-repeat: repeat-x; background-position: 0 100%;
+}
+.tk-invita-dog {
+  position: absolute; bottom: 7px; left: -34px; font-size: 26px;
+  animation: tk-corre 4.5s linear infinite;
+}
+.tk-invita-dog.dos { animation-delay: 2.25s; opacity: .45; font-size: 20px; bottom: 9px; }
+@keyframes tk-corre {
+  0%   { transform: translateX(0) translateY(0) }
+  18%  { transform: translateX(22vw) translateY(-13px) }
+  30%  { transform: translateX(36vw) translateY(0) }
+  55%  { transform: translateX(62vw) translateY(-15px) }
+  70%  { transform: translateX(76vw) translateY(0) }
+  100% { transform: translateX(112vw) translateY(0) }
+}
+
+.tk-invita-txt {
+  padding: 10px 14px 12px; font-size: 13px; line-height: 1.45;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.tk-invita-txt b { color: #ffd54a; }
+.tk-invita-cta {
+  margin-left: auto; background: #ffd54a; color: #3a1114;
+  font-size: 12px; font-weight: 800; padding: 5px 11px; border-radius: 999px;
+  animation: tk-late 1.8s ease-in-out infinite;
+}
+@keyframes tk-late { 0%,100% { transform: translateY(0) } 50% { transform: translateY(2px) } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tk-invita-dog { animation-duration: 14s }
+  .tk-invita-cta { animation: none }
+}
+
+/* Número de pedido en el concurso */
+.jg-orden { background: rgba(255,213,74,.22); padding: 1px 6px; border-radius: 5px; white-space: nowrap; }
+.jg-ped { display: block; font-size: 10.5px; color: #b0a8ae; font-weight: 500; margin-top: 1px; }
+.jg-ok-nota { font-size: 11.5px; font-weight: 500; color: #8a8288; display: inline-block; margin-top: 3px; line-height: 1.4; }
+
+/* Elegir corredor */
+.jg-inicio { padding: 12px; }
+.jg-elige { font-size: 12.5px; color: #8a8288; text-align: center; margin-bottom: 9px; }
+.jg-personajes { display: flex; gap: 8px; margin-bottom: 12px; }
+.jg-personaje {
+  flex: 1; padding: 10px 6px; border: 1.5px solid #e6e0da; border-radius: 12px;
+  background: #fff; cursor: pointer; display: flex; flex-direction: column;
+  align-items: center; gap: 3px; transition: border-color .12s, background .12s;
+}
+.jg-personaje.on { border-color: #E63946; background: #fff6f7; }
+.jg-personaje-em { font-size: 26px; line-height: 1; }
+.jg-personaje-nom { font-size: 11.5px; font-weight: 700; color: #4a4448; }
+.jg-personaje.on .jg-personaje-nom { color: #E63946; }
+.jg-inicio .jg-play { width: 100%; margin: 0; }
+
+/* Resultado de la partida vs tu mejor marca */
+.jg-resultado { font-size: 13.5px; color: #4a4448; font-weight: 500; margin-bottom: 4px; }
+.jg-resultado b { color: #E63946; font-size: 16px; }
+.jg-mejor { color: #8a8288; font-size: 12.5px; }
+.jg-record { font-size: 13px; font-weight: 800; color: #2f9e57; margin-bottom: 4px; }
+.jg-lb-nota { font-size: 11px; color: #b0a8ae; text-align: center; margin-bottom: 7px; }
+
+/* ── Mapa 3D / Mapa (19-nov-2026) ── */
+.m3-wrap { position: relative; }
+.m3-vistas { display: flex; gap: 4px; margin: 0 18px 8px; background: #f2eeea; border-radius: 999px; padding: 3px; }
+.m3-vistas button { flex: 1; border: 0; border-radius: 999px; padding: 7px 0; font: 800 13px system-ui, sans-serif; background: transparent; color: #6b6266; cursor: pointer; }
+.m3-vistas button.on { background: #fff; color: #E63946; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.m3-mapa { position: relative; height: 380px; margin: 0 12px; border-radius: 18px; overflow: hidden; background: #16405e; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.m3-cargando { position: absolute; inset: 0; display: flex; gap: 8px; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 14px; z-index: 4; }
+.m3-chips { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 5px; flex-wrap: wrap; z-index: 5; }
+.m3-chips button { border: 0; border-radius: 999px; padding: 6px 10px; font: 800 11.5px system-ui, sans-serif; background: rgba(255,255,255,.95); box-shadow: 0 2px 8px rgba(0,0,0,.2); cursor: pointer; color: #1a1a1a; }
+.m3-chips button.on { background: #E63946; color: #fff; }
+.m3-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+.m3-zoom button { width: 36px; height: 36px; border: 0; border-radius: 10px; background: rgba(255,255,255,.95); box-shadow: 0 2px 8px rgba(0,0,0,.2); font: 800 20px/1 system-ui, sans-serif; color: #1a1a1a; cursor: pointer; }
+.m3-dato { margin: 8px 18px 0; font-size: 12.5px; background: #FFF4D6; color: #6b4a00; border-radius: 12px; padding: 8px 11px; }
+.m3-etq { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+.m3-et { position: absolute; left: 0; top: 0; white-space: nowrap; font: 800 11px system-ui, sans-serif; padding: 3px 8px 3px 6px; border-radius: 999px; background: rgba(255,255,255,.97); color: #1a1a1a; box-shadow: 0 2px 6px rgba(0,0,0,.25); opacity: 0; transition: opacity .35s; will-change: transform; }
+.m3-et::after { content: ''; position: absolute; left: 50%; bottom: -4px; margin-left: -4px; border: 4px solid transparent; border-top-color: rgba(255,255,255,.97); border-bottom: 0; }
+.m3-et.calle { background: #334155; color: #fff; font-weight: 700; font-size: 10.5px; border-radius: 6px; padding: 3px 7px; }
+.m3-et.calle::after, .m3-et.barrio::after { display: none; }
+.m3-et.barrio { background: none; box-shadow: none; color: rgba(20,45,30,.6); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; padding: 0; }
+.m3-et.top { background: #E63946; color: #fff; }
+.m3-et.top::after { border-top-color: #E63946; }
+
+.rr-aviso{margin:12px;padding:14px;border-radius:16px;background:linear-gradient(135deg,#E63946,#b5121b);color:#fff;display:flex;gap:12px;align-items:center;box-shadow:0 6px 16px #e6394655;cursor:pointer;border:none;width:calc(100% - 24px);text-align:left;font-family:inherit}
+.rr-aviso img{width:64px;animation:rr-salta 1.4s ease-in-out infinite}@keyframes rr-salta{50%{transform:translateY(-5px) rotate(5deg)}}
+.rr-aviso b{font-size:16px;font-weight:900;display:block}.rr-aviso span{font-size:12.5px;opacity:.95}
+.rr-velo{position:fixed;inset:0;background:#000b;z-index:999;display:flex;align-items:flex-end;justify-content:center}
+.rr-hoja{background:#fff;width:100%;max-width:440px;border-radius:22px 22px 0 0;padding:16px 16px 22px;text-align:center;font-family:inherit;animation:rr-sube .3s cubic-bezier(.2,.9,.3,1.2)}@keyframes rr-sube{from{transform:translateY(100%)}}
+.rr-hoja h3{margin:4px 0 2px;font-size:20px;font-weight:900;color:#1a1a1a}.rr-hoja p{margin:0 0 6px;color:#666;font-size:13px}
+.rr-rueda{position:relative;width:300px;height:318px;margin:4px auto 10px}
+.rr-flecha{position:absolute;left:50%;top:0;width:34px;height:46px;margin-left:-17px;z-index:4;transform-origin:50% 8px}
+.rr-centro{position:absolute;left:50%;top:168px;width:76px;height:76px;transform:translate(-50%,-50%);border-radius:50%;background:#fff;box-shadow:0 0 0 5px #FFC72C,0 4px 10px #0004;display:flex;align-items:center;justify-content:center;z-index:3}.rr-centro img{width:58px}
+.rr-btn{width:100%;padding:15px;border:none;border-radius:14px;background:#E63946;color:#fff;font-weight:900;font-size:17px;cursor:pointer;font-family:inherit;box-shadow:0 4px 0 #9b0f17}.rr-btn:disabled{opacity:.55}
+.rr-res{animation:rr-pop .5s cubic-bezier(.2,1.4,.4,1)}@keyframes rr-pop{from{transform:scale(.5);opacity:0}}
+.rr-res .ico{font-size:56px}.rr-res b{display:block;font-size:23px;font-weight:900;color:#E63946;margin:2px 0}
+.rr-conf{position:fixed;top:-10px;width:9px;height:14px;z-index:1001;animation:rr-cae 2.4s ease-in forwards}@keyframes rr-cae{to{transform:translateY(105vh) rotate(720deg)}}
+.rr-nota{font-size:11px;color:#999;margin-top:8px}
+.demo-banda{background:#1a1a1a;color:#FFC72C;font-size:12px;font-weight:700;text-align:center;padding:7px 10px}</style></head><body><div class="tk-page"><div class="tk-wrap"><div class="demo-banda">VISTA PREVIA · pedido de ejemplo, no es real</div><div class="tk-marca">Freakie Dogs</div>
+<div class="tk-hero"><div class="tk-hero-ic">👨‍🍳</div><h1 class="tk-hero-t">En cocina</h1><p class="tk-hero-s">Estamos preparando tu pedido</p></div>
+<button class="rr-aviso" id="aviso"></button>
+<ol class="tk-pasos"><li class="tk-paso hecho "><span class="tk-punto">✓</span><span class="tk-paso-t">Pedido recibido</span></li><li class="tk-paso  activo"><span class="tk-punto">👨‍🍳</span><span class="tk-paso-t">En cocina</span></li><li class="tk-paso  "><span class="tk-punto">🎒</span><span class="tk-paso-t">Listo</span></li><li class="tk-paso  "><span class="tk-punto">🛵</span><span class="tk-paso-t">En camino</span></li><li class="tk-paso  "><span class="tk-punto">🎉</span><span class="tk-paso-t">Entregado</span></li></ol>
+<div class="tk-card"><div class="tk-card-h"><span>Pedido WEB-DEMO2412</span><span class="tk-total">$8.99</span></div><ul class="tk-items"><li><span class="tk-qty">1×</span> Freakie Burger</li><li><span class="tk-qty">1×</span> Regalo Sorpresa</li></ul><div class="tk-dir">📍 Res. Las Arboledas, casa 12, Santa Tecla</div><div class="tk-dir">🏪 Sale de Plaza Cafetalón</div></div>
+<footer class="tk-foot">Esta página se actualiza sola</footer></div></div><script>
+const IMG='https://d8j0ntlcm91z4.cloudfront.net/user_3McBquMYR4XIHPMdS07uJEws15d/hf_20261128_213231_f0fac130-eadf-490b-a1a5-27daa447d5b6.png';
+const PREMIOS={st:['Sticker Freakie','🌭',.888,'#E63946','#fff'],st2:['2 Stickers','✨',.06,'#FFC72C','#7a1a1f'],am:['Adivina la Marca','🥤',.03,'#ffffff','#c1121f'],pin:['Pin Freakie','📌',.02,'#1f7a4d','#fff'],gorra:['Gorra Freakie','🧢',.002,'#111','#FFC72C']};
+const GAJOS=['st','am','st','st2','pin','st','st2','gorra','st','st'];
+const N=GAJOS.length,ANG=360/N,cx=150,cy=168,R=140;
+const svgRueda=()=>{let s='';GAJOS.forEach((k,i)=>{const p=PREMIOS[k];const a0=(i*ANG-90-ANG/2)*Math.PI/180,a1=((i+1)*ANG-90-ANG/2)*Math.PI/180;
+ s+=`<path d="M${cx} ${cy} L${cx+R*Math.cos(a0)} ${cy+R*Math.sin(a0)} A${R} ${R} 0 0 1 ${cx+R*Math.cos(a1)} ${cy+R*Math.sin(a1)} Z" fill="${p[3]}" stroke="#7a1a1f" stroke-width="1.2"/>`;
+ const w=p[0].split(' ');s+=`<g transform="rotate(${i*ANG} ${cx} ${cy})"><text x="${cx}" y="${cy-R+30}" text-anchor="middle" font-size="22">${p[1]}</text>${w.map((t,j)=>`<text x="${cx}" y="${cy-R+50+j*11}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${p[4]}" font-family="system-ui">${t}</text>`).join('')}</g>`});
+ let pe='';for(let i=0;i<N;i++){const a=(i*ANG-90-ANG/2)*Math.PI/180;pe+=`<circle cx="${cx+(R-6)*Math.cos(a)}" cy="${cy+(R-6)*Math.sin(a)}" r="4.5" fill="#FFC72C" stroke="#7a1a1f" stroke-width="1.5"/>`}
+ return `<svg viewBox="0 0 300 318" width="300" height="318" style="position:absolute;inset:0"><circle cx="${cx}" cy="${cy}" r="${R+8}" fill="#7a1a1f"/><circle cx="${cx}" cy="${cy}" r="${R+8}" fill="none" stroke="#FFC72C" stroke-width="3"/><g class="rr-gira">${s}${pe}</g></svg>`};
+const flecha=`<svg class="rr-flecha" viewBox="0 0 34 46"><path d="M17 44 L4 12 A13 13 0 1 1 30 12 Z" fill="#1a1a1a" stroke="#fff" stroke-width="2"/><circle cx="17" cy="9" r="4" fill="#FFC72C"/></svg>`;
+let AC;const tic=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=1800;g.gain.setValueAtTime(.08,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.03);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+.035)}catch(e){}};
+const sortear=()=>{let r=Math.random(),acc=0;for(const k in PREMIOS){acc+=PREMIOS[k][2];if(r<acc)return k}return 'st'};
+const aviso=document.getElementById('aviso');
+aviso.innerHTML=`<img src="${IMG}"><div><b>¡Tenés un Regalo Sorpresa!</b><span>Tocá aquí y girá la ruleta para ver tu premio</span></div>`;
+const abrir=()=>{const v=document.createElement('div');v.className='rr-velo';
+v.innerHTML=`<div class="rr-hoja"><h3>🎁 ¡Tu Regalo Sorpresa!</h3><p>Tu pedido ya está confirmado. Girá la ruleta para ver qué te llega con él.</p><div class="rr-rueda">${svgRueda()}${flecha}<div class="rr-centro"><img src="${IMG}"></div></div><div class="rr-zona"><button class="rr-btn">🎡 ¡Girar!</button></div><div class="rr-nota">Un giro por cada Regalo Sorpresa del pedido.</div></div>`;
+document.body.appendChild(v);const g=v.querySelector('.rr-gira'),fl=v.querySelector('.rr-flecha'),btn=v.querySelector('.rr-btn');
+btn.onclick=()=>{tic();btn.disabled=true;btn.textContent='Girando…';const k=sortear();const op=GAJOS.map((x,i)=>x===k?i:-1).filter(i=>i>=0);const idx=op[Math.floor(Math.random()*op.length)];
+ const fin=360*7+(360-idx*ANG)+(Math.random()-.5)*ANG*.7;const T=8200;const t0=performance.now();let prev=0,flap=0,ult=-1;
+ const paso=now=>{const t=Math.min(1,(now-t0)/T);const th=fin*(1-Math.pow(1-t,4.2));g.setAttribute('transform',`rotate(${th} ${cx} ${cy})`);
+  const peg=Math.floor((th+ANG/2)/ANG);if(peg!==ult){if(ult>=0){tic();flap=Math.min(28,8+(th-prev)*9)}ult=peg}prev=th;flap*=.82;fl.style.transform=`rotate(${-flap}deg)`;
+  if(t<1)requestAnimationFrame(paso);else{fl.style.transform='rotate(0)';setTimeout(()=>mostrar(k,v),450)}};requestAnimationFrame(paso)}};
+const mostrar=(k,v)=>{const p=PREMIOS[k];for(let i=0;i<80;i++){const c=document.createElement('i');c.className='rr-conf';c.style.left=Math.random()*100+'vw';c.style.background=['#E63946','#FFC72C','#2a9d6f','#fff'][i%4];c.style.animationDelay=Math.random()*.6+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),3200)}
+ v.querySelector('.rr-zona').innerHTML=`<div class="rr-res"><div class="ico">${p[1]}</div>¡Te salió!<b>${p[0]}</b><p>Ya quedó anotado en tu pedido: llega en la bolsa 🛵</p></div><button class="rr-btn">¡Listo!</button>`;
+ v.querySelector('.rr-zona .rr-btn').onclick=()=>{v.remove();aviso.innerHTML=`<img src="${IMG}"><div><b>Regalo Sorpresa: ${p[0]} ${p[1]}</b><span>Llega junto con tu pedido · (vista previa: tocá para probar otra vez)</span></div>`}};
+aviso.onclick=abrir;setTimeout(abrir,700);
+</script></body></html>
