@@ -11,8 +11,10 @@ const c = { card: '#1a1a1a', border: '#2a2a2a', input: '#1e1e1e', red: '#e63946'
 
 const CAMPOS = [
   { k: 'tarifa_entrega_normal', label: 'Entrega normal',      ayuda: 'Viaje por debajo del umbral de km', pre: '$' },
-  { k: 'tarifa_entrega_larga',  label: 'Entrega larga',       ayuda: 'Viaje igual o mayor al umbral de km', pre: '$' },
-  { k: 'km_umbral_doble',       label: 'Umbral de km',        ayuda: 'A partir de cuántos km el viaje paga tarifa larga', pre: 'km' },
+  { k: 'tarifa_entrega_larga',  label: 'Entrega doble',       ayuda: 'Viaje entre el umbral doble y el triple', pre: '$' },
+  { k: 'km_umbral_doble',       label: 'Umbral doble (km)',   ayuda: 'Desde cuántos km el viaje paga doble', pre: 'km' },
+  { k: 'tarifa_entrega_triple', label: 'Entrega triple',      ayuda: 'Viaje de más km que el umbral triple', pre: '$' },
+  { k: 'km_umbral_triple',      label: 'Umbral triple (km)',  ayuda: 'Más de estos km el viaje paga triple (no hay cuádruple)', pre: 'km' },
   { k: 'tarifa_fuera_horario',  label: 'Fuera de horario',    ayuda: 'Tarifa plana; reemplaza a la de distancia', pre: '$' },
   { k: 'tarifa_mandado',        label: 'Mandado',             ayuda: 'Encargo que no es entrega de pedido', pre: '$' },
 ];
@@ -72,7 +74,7 @@ export default function TabParametros({ show = () => {} }) {
   };
 
   const n = (x) => Number(x || 0);
-  const ejemplo = `Un viaje de 5 km paga ${fmt(vals.tarifa_entrega_normal)} · uno de ${n(vals.km_umbral_doble)} km o más paga ${fmt(vals.tarifa_entrega_larga)} · fuera de horario siempre ${fmt(vals.tarifa_fuera_horario)}`;
+  const ejemplo = `Un viaje de 5 km paga ${fmt(vals.tarifa_entrega_normal)} · de ${n(vals.km_umbral_doble)} a ${n(vals.km_umbral_triple)} km paga ${fmt(vals.tarifa_entrega_larga)} · más de ${n(vals.km_umbral_triple)} km paga ${fmt(vals.tarifa_entrega_triple)} · fuera de horario siempre ${fmt(vals.tarifa_fuera_horario)}`;
 
   return (
     <div>

@@ -1,5 +1,11 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 28-Nov-2026 — 💰 Bono motoristas: tarifa TRIPLE + reporte descargable para Jazmín
+- Regla nueva (Jose): por calle, < 14 km normal ($0.50) · 14 a 21 km doble ($1.00) · más de 21 km triple ($1.50). No hay cuádruple. Config nueva en `config_delivery`: `km_umbral_triple`=21, `tarifa_entrega_triple`=1.50 (editables en Torre → Parámetros).
+- Migración 20261128a: `_tarifa_viaje` con rama triple; `calcular_bonos_delivery_mes` reescrita (suma `_tarifa_viaje`, guarda `total_entregas_triple`/`tarifa_triple` en `bonos_delivery_mensual`); `mis_metricas_driver` con fila «Entregas triples»; `torre_metas_motoristas` devuelve `triples` y `dobles` ya excluye >21; `torre_guardar_config_delivery` acepta las 2 claves.
+- Como el bono se calcula en vivo desde `distancia_km`, noviembre completo ya sale con la regla nueva (al aplicarla: 27 dobles, 0 triples en el mes).
+- Torre → 💰 Bonos: botón «📥 Descargar reporte de bono» → Excel `bono_motoristas_AAAA-MM.xlsx` con hojas Resumen (por motorista: normales/dobles/triples/f.hr/mandados/km/bono/estado + TOTAL), Detalle por viaje y Tarifas. Lo ve todo el que entra a la pestaña (admin/superadmin/ejecutivo/gerente; Jazmín es admin). `TabBonos.bonoDriver` ahora usa la misma categorización que la BD.
+
 ## 28-Nov-2026 — 🎁 «Regalo Sorpresa» (ruleta $1) — demo para compartir
 - `public/demo-regalo-sorpresa.html`: copia estática de la pantalla de seguimiento (estilos de tracking.css) con un pedido de ejemplo y la ruleta. Solo vista previa (noindex), no toca la base.
 - Diseño acordado con Cesar: se compra como producto ($1); la ruleta aparece DESPUÉS de pagar, en el seguimiento (sin «agregar» ni «volver a girar»); el premio lo decide el servidor y queda en el pedido. Rueda con pines que golpean la flecha y desacelera ~8 s.
