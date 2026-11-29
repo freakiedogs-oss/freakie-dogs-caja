@@ -1,5 +1,9 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 29-Nov-2026 — 🎮 «Raspá y Ganá» Combo Freak City (PS5 + GTA VI) — demo
+- `public/demo-raspa-y-gana.html`: seguimiento «Entregado» de ejemplo + raspable digital (canvas plateado que se raspa con el dedo; se destapa al 55%). 3 símbolos iguales = premio (🎮 PS5, 🍔 Combo Freak City, 🥤 Monster, ⭐ sticker). Botones de vista previa para ver cada resultado: gana PS5/combo/Monster/sticker, pierde, pierde por poco (2 🎮). Arte Higgsfield (ciudad neón, CDN).
+- Idea propuesta (Cesar + Frank): premios instantáneos chicos + cada raspable = boleto para sorteo final del PS5 en vivo (fecha tentativa 24-dic). Resultado debe decidirlo el servidor al confirmar. Pendiente: costos de premios, permisos de sorteo en SV, no usar logos de GTA/PlayStation.
+
 ## 28-Nov-2026 — 💰 Bono motoristas: tarifa TRIPLE + reporte descargable para Jazmín
 - Regla nueva (Jose): por calle, < 14 km normal ($0.50) · 14 a 21 km doble ($1.00) · más de 21 km triple ($1.50). No hay cuádruple. Config nueva en `config_delivery`: `km_umbral_triple`=21, `tarifa_entrega_triple`=1.50 (editables en Torre → Parámetros).
 - Migración 20261128a: `_tarifa_viaje` con rama triple; `calcular_bonos_delivery_mes` reescrita (suma `_tarifa_viaje`, guarda `total_entregas_triple`/`tarifa_triple` en `bonos_delivery_mensual`); `mis_metricas_driver` con fila «Entregas triples»; `torre_metas_motoristas` devuelve `triples` y `dobles` ya excluye >21; `torre_guardar_config_delivery` acepta las 2 claves.

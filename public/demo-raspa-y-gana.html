@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#E63946"><title>Raspá y Ganá · vista previa · Freakie Dogs</title>
+<meta property="og:title" content="Raspá y Ganá — vista previa"><meta property="og:description" content="Raspable digital del Combo Freak City (prueba interna)">
+<link rel="icon" href="/icon.png"><style>/* ── Tracking del pedido — pantalla del cliente ── */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+body { background: #f0efec; color: #1a1416; }
+
+.tk-page { min-height: 100vh; padding: 0 0 30px; }
+.tk-wrap { max-width: 560px; margin: 0 auto; background: #fff; min-height: 100vh; padding-bottom: 20px; }
+
+.tk-marca {
+  background: #E63946; color: #fff; text-align: center;
+  font-weight: 900; letter-spacing: .04em; font-size: 15px; padding: 12px;
+}
+
+/* Hero de estado */
+.tk-hero { text-align: center; padding: 30px 22px 22px; }
+.tk-hero-ic { font-size: 60px; line-height: 1; margin-bottom: 10px; animation: tk-pop .4s ease-out; }
+@keyframes tk-pop { from { transform: scale(.6); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+.tk-hero-t { font-size: 24px; font-weight: 850; letter-spacing: -.02em; }
+.tk-hero-s { font-size: 14px; color: #7a7278; margin-top: 5px; }
+.tk-eta {
+  display: inline-block; margin-top: 14px; background: #fff4e0; border: 1px solid #f4b942;
+  color: #7a5200; font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 999px;
+}
+
+/* Mapa */
+.tk-mapa { height: 260px; width: 100%; }
+.tk-mapa-ph {
+  height: 90px; display: flex; align-items: center; justify-content: center;
+  background: #faf8f6; color: #999; font-size: 13px; border-block: 1px solid #eee;
+}
+
+/* Línea de tiempo */
+.tk-pasos { list-style: none; padding: 20px 22px 8px; display: flex; flex-direction: column; gap: 0; }
+.tk-paso { display: flex; align-items: center; gap: 12px; padding: 9px 0; position: relative; opacity: .38; }
+.tk-paso::before {
+  content: ''; position: absolute; left: 15px; top: 30px; bottom: -9px; width: 2px; background: #e6e0da;
+}
+.tk-paso:last-child::before { display: none; }
+.tk-paso.hecho, .tk-paso.activo { opacity: 1; }
+.tk-paso.hecho::before { background: #2f9e57; }
+.tk-punto {
+  width: 32px; height: 32px; flex: 0 0 32px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 15px;
+  background: #f0ecea; border: 2px solid #e6e0da; z-index: 1;
+}
+.tk-paso.hecho .tk-punto { background: #2f9e57; border-color: #2f9e57; color: #fff; font-weight: 800; }
+.tk-paso.activo .tk-punto { background: #fff; border-color: #E63946; box-shadow: 0 0 0 4px rgba(230,57,70,.15); }
+.tk-paso-t { font-size: 14.5px; font-weight: 600; }
+.tk-paso.activo .tk-paso-t { color: #E63946; font-weight: 800; }
+
+/* Resumen */
+.tk-card { margin: 12px 18px; border: 1px solid #eee; border-radius: 14px; padding: 15px; }
+.tk-card-h { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 14px; margin-bottom: 10px; }
+.tk-total { color: #E63946; }
+.tk-items { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.tk-items li { font-size: 13.5px; color: #4a4448; }
+.tk-qty { color: #999; font-weight: 700; margin-right: 3px; }
+.tk-dir { font-size: 12.5px; color: #8a8288; margin-top: 9px; }
+
+.tk-gracias {
+  text-align: center; padding: 22px; font-size: 16px; font-weight: 800; line-height: 1.6;
+}
+.tk-gracias span { display: block; font-size: 13px; font-weight: 500; color: #8a8288; margin-top: 2px; }
+
+.tk-cargando, .tk-error { text-align: center; padding: 60px 24px; color: #8a8288; font-size: 14px; }
+.tk-spin {
+  display: inline-block; width: 22px; height: 22px; vertical-align: -5px; margin-right: 8px;
+  border: 3px solid #eee; border-top-color: #E63946; border-radius: 50%; animation: tk-rot .8s linear infinite;
+}
+@keyframes tk-rot { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .tk-spin { animation-duration: 2.4s } .tk-hero-ic { animation: none } }
+
+.tk-foot { text-align: center; font-size: 11.5px; color: #b0a8ae; padding: 16px; }
+
+/* ── Zona de juego (Fase 7) ── */
+.jg { margin: 16px 18px 6px; border: 1px solid #eee; border-radius: 16px; overflow: hidden; }
+.jg-head { padding: 14px 15px 10px; background: linear-gradient(135deg,#2b1055,#7b2d8e); color: #fff; }
+.jg-t { font-size: 16px; font-weight: 850; }
+.jg-s { font-size: 12px; opacity: .85; margin-top: 3px; line-height: 1.45; }
+.jg-s b { color: #ffd54a; }
+
+.jg-play {
+  display: block; width: calc(100% - 24px); margin: 12px; padding: 14px;
+  border: none; border-radius: 12px; background: #E63946; color: #fff;
+  font-size: 15px; font-weight: 800; cursor: pointer;
+}
+.jg-box { position: relative; }
+.jg-canvas { display: block; width: 100%; height: 240px; touch-action: none; background: #2b1055; }
+.jg-load { height: 240px; display: grid; place-items: center; color: #999; font-size: 13px; }
+.jg-hint {
+  position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+  font-size: 11.5px; color: rgba(255,255,255,.85); background: rgba(0,0,0,.35);
+  padding: 4px 10px; border-radius: 999px; pointer-events: none;
+}
+.jg-fin { padding: 12px; background: #faf8f6; display: flex; flex-direction: column; gap: 9px; }
+.jg-fin-t { font-size: 14px; text-align: center; }
+.jg-fin-t b { color: #E63946; font-size: 18px; }
+.jg-fin-row { display: flex; gap: 8px; }
+.jg-input {
+  flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 14px;
+}
+.jg-btn {
+  padding: 10px 14px; border: none; border-radius: 10px; background: #E63946; color: #fff;
+  font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.jg-btn:disabled { background: #ccc; }
+.jg-btn.ghost { background: #eee; color: #444; flex: 1; }
+.jg-btn.share { background: #1a1416; flex: 1.4; }
+.jg-ok { text-align: center; font-size: 14px; color: #2f9e57; font-weight: 700; }
+.jg-err { text-align: center; font-size: 13px; color: #E63946; }
+
+.jg-lb { padding: 12px 14px 14px; }
+.jg-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.jg-tabs button {
+  flex: 1; padding: 7px; border: none; border-radius: 8px; background: #f0ecea;
+  color: #8a8288; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.jg-tabs button.on { background: #1a1416; color: #fff; }
+.jg-rank { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.jg-rank li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; font-size: 13.5px; }
+.jg-rank li.top { background: #fff8e6; }
+.jg-pos { width: 22px; text-align: center; font-weight: 800; color: #b0a8ae; }
+.jg-rank li.top .jg-pos { color: inherit; }
+.jg-alias { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jg-score { font-weight: 800; color: #E63946; font-variant-numeric: tabular-nums; }
+.jg-vacio { font-size: 12.5px; color: #8a8288; text-align: center; padding: 14px 4px; }
+.jg-premio { font-size: 11.5px; color: #8a8288; text-align: center; margin-top: 10px; line-height: 1.5; }
+
+/* Reglas del concurso y guardado de marca */
+.jg-reglas {
+  font-size: 11.5px; line-height: 1.5; margin-top: 7px;
+  background: rgba(255,255,255,.12); border-radius: 8px; padding: 7px 9px;
+}
+.jg-reglas b { color: #ffd54a; }
+.jg-fin-sub { font-size: 12.5px; color: #8a8288; text-align: center; margin-top: -3px; }
+
+/* ── Invitación al juego: hot dog corriendo ── */
+.tk-invita {
+  display: block; width: calc(100% - 36px); margin: 4px 18px 0; padding: 0;
+  border: none; border-radius: 14px; overflow: hidden; cursor: pointer;
+  background: linear-gradient(135deg, #2b1055, #7b2d8e 55%, #e0563f);
+  box-shadow: 0 6px 18px rgba(123,45,142,.28);
+  text-align: left; font: inherit; color: #fff;
+}
+.tk-invita:active { transform: scale(.99); }
+
+/* pista con suelo a rayas de feria */
+.tk-invita-pista {
+  position: relative; height: 42px; overflow: hidden;
+  background-image: repeating-linear-gradient(90deg, #e63946 0 14px, #f7f2ea 14px 28px);
+  background-size: 28px 5px; background-repeat: repeat-x; background-position: 0 100%;
+}
+.tk-invita-dog {
+  position: absolute; bottom: 7px; left: -34px; font-size: 26px;
+  animation: tk-corre 4.5s linear infinite;
+}
+.tk-invita-dog.dos { animation-delay: 2.25s; opacity: .45; font-size: 20px; bottom: 9px; }
+@keyframes tk-corre {
+  0%   { transform: translateX(0) translateY(0) }
+  18%  { transform: translateX(22vw) translateY(-13px) }
+  30%  { transform: translateX(36vw) translateY(0) }
+  55%  { transform: translateX(62vw) translateY(-15px) }
+  70%  { transform: translateX(76vw) translateY(0) }
+  100% { transform: translateX(112vw) translateY(0) }
+}
+
+.tk-invita-txt {
+  padding: 10px 14px 12px; font-size: 13px; line-height: 1.45;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.tk-invita-txt b { color: #ffd54a; }
+.tk-invita-cta {
+  margin-left: auto; background: #ffd54a; color: #3a1114;
+  font-size: 12px; font-weight: 800; padding: 5px 11px; border-radius: 999px;
+  animation: tk-late 1.8s ease-in-out infinite;
+}
+@keyframes tk-late { 0%,100% { transform: translateY(0) } 50% { transform: translateY(2px) } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tk-invita-dog { animation-duration: 14s }
+  .tk-invita-cta { animation: none }
+}
+
+/* Número de pedido en el concurso */
+.jg-orden { background: rgba(255,213,74,.22); padding: 1px 6px; border-radius: 5px; white-space: nowrap; }
+.jg-ped { display: block; font-size: 10.5px; color: #b0a8ae; font-weight: 500; margin-top: 1px; }
+.jg-ok-nota { font-size: 11.5px; font-weight: 500; color: #8a8288; display: inline-block; margin-top: 3px; line-height: 1.4; }
+
+/* Elegir corredor */
+.jg-inicio { padding: 12px; }
+.jg-elige { font-size: 12.5px; color: #8a8288; text-align: center; margin-bottom: 9px; }
+.jg-personajes { display: flex; gap: 8px; margin-bottom: 12px; }
+.jg-personaje {
+  flex: 1; padding: 10px 6px; border: 1.5px solid #e6e0da; border-radius: 12px;
+  background: #fff; cursor: pointer; display: flex; flex-direction: column;
+  align-items: center; gap: 3px; transition: border-color .12s, background .12s;
+}
+.jg-personaje.on { border-color: #E63946; background: #fff6f7; }
+.jg-personaje-em { font-size: 26px; line-height: 1; }
+.jg-personaje-nom { font-size: 11.5px; font-weight: 700; color: #4a4448; }
+.jg-personaje.on .jg-personaje-nom { color: #E63946; }
+.jg-inicio .jg-play { width: 100%; margin: 0; }
+
+/* Resultado de la partida vs tu mejor marca */
+.jg-resultado { font-size: 13.5px; color: #4a4448; font-weight: 500; margin-bottom: 4px; }
+.jg-resultado b { color: #E63946; font-size: 16px; }
+.jg-mejor { color: #8a8288; font-size: 12.5px; }
+.jg-record { font-size: 13px; font-weight: 800; color: #2f9e57; margin-bottom: 4px; }
+.jg-lb-nota { font-size: 11px; color: #b0a8ae; text-align: center; margin-bottom: 7px; }
+
+/* ── Mapa 3D / Mapa (19-nov-2026) ── */
+.m3-wrap { position: relative; }
+.m3-vistas { display: flex; gap: 4px; margin: 0 18px 8px; background: #f2eeea; border-radius: 999px; padding: 3px; }
+.m3-vistas button { flex: 1; border: 0; border-radius: 999px; padding: 7px 0; font: 800 13px system-ui, sans-serif; background: transparent; color: #6b6266; cursor: pointer; }
+.m3-vistas button.on { background: #fff; color: #E63946; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.m3-mapa { position: relative; height: 380px; margin: 0 12px; border-radius: 18px; overflow: hidden; background: #16405e; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.m3-cargando { position: absolute; inset: 0; display: flex; gap: 8px; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 14px; z-index: 4; }
+.m3-chips { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 5px; flex-wrap: wrap; z-index: 5; }
+.m3-chips button { border: 0; border-radius: 999px; padding: 6px 10px; font: 800 11.5px system-ui, sans-serif; background: rgba(255,255,255,.95); box-shadow: 0 2px 8px rgba(0,0,0,.2); cursor: pointer; color: #1a1a1a; }
+.m3-chips button.on { background: #E63946; color: #fff; }
+.m3-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+.m3-zoom button { width: 36px; height: 36px; border: 0; border-radius: 10px; background: rgba(255,255,255,.95); box-shadow: 0 2px 8px rgba(0,0,0,.2); font: 800 20px/1 system-ui, sans-serif; color: #1a1a1a; cursor: pointer; }
+.m3-dato { margin: 8px 18px 0; font-size: 12.5px; background: #FFF4D6; color: #6b4a00; border-radius: 12px; padding: 8px 11px; }
+.m3-etq { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+.m3-et { position: absolute; left: 0; top: 0; white-space: nowrap; font: 800 11px system-ui, sans-serif; padding: 3px 8px 3px 6px; border-radius: 999px; background: rgba(255,255,255,.97); color: #1a1a1a; box-shadow: 0 2px 6px rgba(0,0,0,.25); opacity: 0; transition: opacity .35s; will-change: transform; }
+.m3-et::after { content: ''; position: absolute; left: 50%; bottom: -4px; margin-left: -4px; border: 4px solid transparent; border-top-color: rgba(255,255,255,.97); border-bottom: 0; }
+.m3-et.calle { background: #334155; color: #fff; font-weight: 700; font-size: 10.5px; border-radius: 6px; padding: 3px 7px; }
+.m3-et.calle::after, .m3-et.barrio::after { display: none; }
+.m3-et.barrio { background: none; box-shadow: none; color: rgba(20,45,30,.6); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; padding: 0; }
+.m3-et.top { background: #E63946; color: #fff; }
+.m3-et.top::after { border-top-color: #E63946; }
+
+
+.demo-banda{background:#1a1a1a;color:#FFC72C;font-size:12px;font-weight:700;text-align:center;padding:7px 10px}
+.vv{margin:10px 12px 0;padding:10px;border-radius:14px;background:#f3f0fb;border:1px dashed #b9a6e8}
+.vv p{font-size:11.5px;color:#5b4a86;font-weight:700;margin-bottom:6px;text-align:center}
+.vv div{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.vv button{border:none;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:800;background:#fff;color:#4b2a8a;box-shadow:0 1px 3px #0002;cursor:pointer;font-family:inherit}
+.vv button.on{background:#7b2cff;color:#fff}
+.rp{margin:12px;border-radius:20px;overflow:hidden;background:#12052b;box-shadow:0 8px 24px #3b0a6b66;color:#fff}
+.rp-head{position:relative;height:150px;background:url(https://d8j0ntlcm91z4.cloudfront.net/user_3McBquMYR4XIHPMdS07uJEws15d/hf_20261129_200919_48e9f10b-0ced-45a7-8738-496256e9ab30_min.webp) center/cover}
+.rp-head:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#12052b00 30%,#12052bee 100%)}
+.rp-tit{position:absolute;left:0;right:0;bottom:10px;text-align:center;z-index:1}
+.rp-tit b{display:block;font-size:24px;font-weight:900;letter-spacing:.5px;text-shadow:0 0 10px #ff2bd6,0 0 22px #ff2bd6}
+.rp-tit span{font-size:12.5px;font-weight:700;color:#7ff6ff;text-shadow:0 0 8px #00e5ff}
+.rp-cuerpo{padding:14px 14px 16px}.rp-regla{font-size:13px;text-align:center;margin-bottom:10px;line-height:1.35}.rp-regla b{color:#FFC72C}
+.rp-zona{position:relative;border-radius:16px;overflow:hidden;background:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+.rp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px;background:linear-gradient(135deg,#fff6fd,#f3ecff)}
+.rp-celda{aspect-ratio:1;border-radius:12px;background:#fff;border:2px solid #e9ddff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:40px;color:#2a1050;transition:opacity .4s}
+.rp-celda small{font-size:10px;font-weight:800;margin-top:2px;color:#5b2a9a}
+.rp-celda.gana{border-color:#ff2bd6;box-shadow:0 0 0 3px #ff2bd655,0 0 16px #ff2bd6aa;animation:rp-late .8s ease-in-out infinite alternate}
+.rp-celda.casi{border-color:#FFC72C;box-shadow:0 0 0 3px #FFC72C55}
+.rp-celda.apaga{opacity:.35}
+@keyframes rp-late{to{transform:scale(1.06)}}
+.rp-canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;transition:opacity .6s}
+.rp-avance{font-size:11px;text-align:center;color:#c9b8ff;margin-top:8px;min-height:14px}
+.rp-res{margin-top:12px;padding:16px 14px;border-radius:14px;text-align:center;animation:rp-pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes rp-pop{from{transform:scale(.6);opacity:0}}
+.rp-res .big{font-size:46px;line-height:1.1}.rp-res b{display:block;font-size:21px;font-weight:900;margin:4px 0}.rp-res p{font-size:12.8px;opacity:.95;margin-top:4px;line-height:1.35}
+.rp-res .btn{display:block;margin-top:12px;padding:12px;border-radius:12px;font-weight:900;font-size:14.5px;text-decoration:none}
+.r-ps5{background:linear-gradient(135deg,#ffd23f,#ff2bd6 55%,#7b2cff);box-shadow:0 0 30px #ff2bd6aa;animation:rp-pop .5s cubic-bezier(.2,1.4,.4,1),rp-brillo 1.2s ease-in-out .5s infinite alternate}
+@keyframes rp-brillo{to{box-shadow:0 0 46px #ffd23f}}
+.r-ps5 .btn{background:#fff;color:#7b2cff}
+.r-combo{background:linear-gradient(135deg,#E63946,#b5121b)}.r-combo .cup{margin-top:10px;background:#fff;color:#b5121b;border-radius:10px;padding:8px;font-weight:900;letter-spacing:2px;font-size:18px;border:2px dashed #E63946}
+.r-combo .btn{background:#FFC72C;color:#7a1a1f}
+.r-monster{background:linear-gradient(135deg,#0c3b17,#1fa64a);box-shadow:0 0 22px #3bff7a66}
+.r-sticker{background:linear-gradient(135deg,#7b2cff,#ff2bd6)}
+.r-nada{background:#241046}.r-casi{background:#241046;border:2px solid #FFC72C}
+.rp-boleto{margin-top:12px;border:2px dashed #7ff6ff;border-radius:12px;padding:10px;text-align:center;font-size:12.5px;color:#d9faff}
+.rp-boleto b{display:block;font-size:22px;color:#7ff6ff;letter-spacing:2px;text-shadow:0 0 8px #00e5ff}
+.rp-conf{position:fixed;top:-10px;width:9px;height:14px;z-index:1001;animation:rp-cae 2.6s ease-in forwards}@keyframes rp-cae{to{transform:translateY(105vh) rotate(720deg)}}
+</style></head><body><div class="tk-page"><div class="tk-wrap"><div class="demo-banda">VISTA PREVIA · pedido de ejemplo, no es real</div><div class="tk-marca">Freakie Dogs</div>
+<div class="tk-hero"><div class="tk-hero-ic">🎉</div><h1 class="tk-hero-t">Entregado</h1><p class="tk-hero-s">¡Buen provecho!</p></div>
+<div class="vv"><p>Solo vista previa · elegí qué resultado ver y raspá:</p><div id="vv">
+<button data-r="ps5">🎮 Gana PS5</button><button data-r="combo">🍔 Gana combo</button><button data-r="monster">🥤 Gana Monster</button><button data-r="sticker">⭐ Gana sticker</button><button data-r="nada">😅 Pierde</button><button data-r="casi">😬 Pierde por poco</button><button data-r="azar">🎲 Al azar</button></div></div>
+<div class="rp"><div class="rp-head"><div class="rp-tit"><b>RASPÁ Y GANÁ</b><span>Combo Freak City · tu raspable digital</span></div></div>
+<div class="rp-cuerpo"><div class="rp-regla">Encontrá <b>3 símbolos iguales</b> y ganás ese premio.<br>3 🎮 = <b>PlayStation 5 + GTA VI</b></div>
+<div class="rp-zona" id="zona"><div class="rp-grid" id="grid"></div><canvas class="rp-canvas" id="capa"></canvas></div>
+<div class="rp-avance" id="avance">Raspá con el dedo 👆</div><div id="res"></div>
+<div class="rp-boleto">Además, este raspable ya es tu boleto para el sorteo final del PS5 en vivo<b>N.º 0427</b>Sorteo: 24 de diciembre en @freakiedogs</div></div></div>
+<ol class="tk-pasos"><li class="tk-paso hecho "><span class="tk-punto">✓</span><span class="tk-paso-t">Pedido recibido</span></li><li class="tk-paso hecho "><span class="tk-punto">✓</span><span class="tk-paso-t">En cocina</span></li><li class="tk-paso hecho "><span class="tk-punto">✓</span><span class="tk-paso-t">Listo</span></li><li class="tk-paso hecho "><span class="tk-punto">✓</span><span class="tk-paso-t">En camino</span></li><li class="tk-paso  activo"><span class="tk-punto">🎉</span><span class="tk-paso-t">Entregado</span></li></ol>
+<div class="tk-card"><div class="tk-card-h"><span>Pedido WEB-DEMO2412</span><span class="tk-total">$9.99</span></div><ul class="tk-items"><li><span class="tk-qty">1×</span> Combo Freak City (con raspable)</li></ul></div>
+<footer class="tk-foot">Esta página se actualiza sola</footer></div></div><script>
+(function(){
+const S={ps5:['🎮','PS5'],combo:['🍔','Combo'],monster:['🥤','Monster'],sticker:['⭐','Sticker']};
+const RES={
+ ps5:{cls:'r-ps5',html:`<div class="big">🎮🎮🎮</div>¡NO LO PODÉS CREER!<b>Ganaste el PlayStation 5 + GTA VI</b><p>Tu raspable ganador quedó registrado con el pedido WEB-DEMO2412. Te vamos a escribir por WhatsApp para coordinar la entrega en tu sucursal.</p><a class="btn" href="#">📲 Avisanos por WhatsApp</a>`,conf:220},
+ combo:{cls:'r-combo',html:`<div class="big">🍔🍔🍔</div>¡Ganaste!<b>Un Combo Freak City gratis</b><p>Ya quedó guardado con tu número: se aplica solo en tu próximo pedido.</p><div class="cup">FREAK-7Q2X</div><a class="btn" href="#">Pedir ahora 🍔</a>`,conf:110},
+ monster:{cls:'r-monster',html:`<div class="big">🥤🥤🥤</div>¡Ganaste!<b>Una Monster gratis</b><p>Llega sola con tu próximo pedido, no tenés que hacer nada.</p>`,conf:90},
+ sticker:{cls:'r-sticker',html:`<div class="big">⭐⭐⭐</div>¡Ganaste!<b>Un sticker Freakie extra</b><p>Llega con tu próximo pedido. ¡Pegalo donde todos lo vean!</p>`,conf:70},
+ nada:{cls:'r-nada',html:`<div class="big">😅</div><b>Esta vez no hubo 3 iguales</b><p>¡Pero no todo está perdido! Tu boleto <b style="display:inline;font-size:inherit;color:#7ff6ff">N.º 0427</b> ya participa en el sorteo final del PS5. Cada Combo Freak City es un raspable y un boleto más.</p>`},
+ casi:{cls:'r-casi',html:`<div class="big">😬</div><b>¡Uff, te faltó un 🎮!</b><p>Estuviste a un símbolo del PS5. Tu boleto N.º 0427 sigue participando en el sorteo final del 24 de diciembre.</p>`}};
+const sortear=()=>{const r=Math.random();return r<.02?'combo':r<.10?'monster':r<.30?'sticker':r<.45?'casi':'nada'};
+const zona=document.getElementById('zona'),grid=document.getElementById('grid'),out=document.getElementById('res'),av=document.getElementById('avance');
+let cv,ctx,hecho,raspando,ult,cuenta,res;
+function armar(r){
+ res=r==='azar'?sortear():r;out.innerHTML='';av.textContent='Raspá con el dedo 👆';hecho=false;raspando=false;ult=null;cuenta=0;
+ const keys=Object.keys(S);let c=[];
+ if(S[res]){c=[res,res,res];const o=keys.filter(k=>k!==res);while(c.length<9){const k=o[Math.floor(Math.random()*o.length)];if(c.filter(x=>x===k).length<2)c.push(k)}}
+ else if(res==='casi'){c=['ps5','ps5'];const o=keys.filter(k=>k!=='ps5');while(c.length<9){const k=o[Math.floor(Math.random()*o.length)];if(c.filter(x=>x===k).length<2)c.push(k)}}
+ else{while(c.length<9){const k=keys[Math.floor(Math.random()*keys.length)];if(c.filter(x=>x===k).length<2)c.push(k)}}
+ c.sort(()=>Math.random()-.5);
+ grid.innerHTML=c.map(k=>`<div class="rp-celda" data-k="${k}">${S[k][0]}<small>${S[k][1]}</small></div>`).join('');
+ zona.querySelector('canvas')?.remove();cv=document.createElement('canvas');cv.className='rp-canvas';zona.appendChild(cv);ctx=cv.getContext('2d');
+ pintar();
+ cv.addEventListener('pointerdown',e=>{raspando=true;ult=null;try{cv.setPointerCapture(e.pointerId)}catch(_){}raspar(pos(e))});
+ cv.addEventListener('pointermove',e=>{if(raspando)raspar(pos(e))});
+ cv.addEventListener('pointerup',()=>{raspando=false;ult=null;medir()});
+ document.querySelectorAll('#vv button').forEach(b=>b.classList.toggle('on',b.dataset.r===r));
+}
+function pintar(){const dpr=window.devicePixelRatio||1,W=zona.clientWidth,H=zona.clientHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#c9c9d6');g.addColorStop(.25,'#f4f4fa');g.addColorStop(.5,'#a9a9bb');g.addColorStop(.75,'#ececf4');g.addColorStop(1,'#b7b7c8');
+ ctx.globalCompositeOperation='source-over';ctx.fillStyle=g;ctx.fillRect(0,0,W,H);for(let i=0;i<900;i++){ctx.fillStyle=`rgba(255,255,255,${Math.random()*.35})`;ctx.fillRect(Math.random()*W,Math.random()*H,1.5,1.5)}
+ ctx.fillStyle='rgba(90,40,150,.55)';ctx.font='900 22px system-ui';ctx.textAlign='center';ctx.fillText('RASPÁ AQUÍ',W/2,H/2-6);ctx.font='700 13px system-ui';ctx.fillText('🎮 🍔 🥤 ⭐',W/2,H/2+18)}
+const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+function raspar([x,y]){ctx.globalCompositeOperation='destination-out';ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=38;ctx.beginPath();
+ if(ult){ctx.moveTo(ult[0],ult[1]);ctx.lineTo(x,y)}else{ctx.moveTo(x,y);ctx.lineTo(x+.1,y)}ctx.stroke();ult=[x,y];if(++cuenta%8===0)medir()}
+function medir(){if(hecho)return;const d=ctx.getImageData(0,0,cv.width,cv.height).data;let t=0,c=0;for(let i=3;i<d.length;i+=64){t++;if(d[i]===0)c++}const p=Math.round(c/t*100);
+ av.textContent=p<55?`Raspado ${p}% · seguí raspando 👆`:'';if(p>=55)revelar()}
+function revelar(){hecho=true;cv.style.opacity=0;const viejo=cv;setTimeout(()=>viejo.remove(),700);
+ const R=RES[res];if(S[res]){grid.querySelectorAll('.rp-celda').forEach(c=>c.classList.add(c.dataset.k===res?'gana':'apaga'))}
+ if(res==='casi')grid.querySelectorAll('[data-k="ps5"]').forEach(c=>c.classList.add('casi'));
+ if(R.conf){for(let i=0;i<R.conf;i++){const c=document.createElement('i');c.className='rp-conf';c.style.left=Math.random()*100+'vw';c.style.background=['#ff2bd6','#7ff6ff','#FFC72C','#7b2cff','#fff'][i%5];c.style.animationDelay=Math.random()*.9+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),3800)}}
+ out.innerHTML=`<div class="rp-res ${R.cls}">${R.html}</div>`;out.scrollIntoView({behavior:'smooth',block:'center'})}
+document.querySelectorAll('#vv button').forEach(b=>b.onclick=()=>armar(b.dataset.r));
+const q=new URLSearchParams(window.__q||location.search).get('r');armar(q&&(S[q]||RES[q]||q==='azar')?q:'azar');
+})();
+</script></body></html>
