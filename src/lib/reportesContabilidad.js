@@ -159,7 +159,7 @@ export async function cargarCompras({ mes }) {
       noSuj,
       iva,
       total,
-      ivaRete1: r2(num(res.ivaRete1)),     // retención 1% IVA (casilla 162)
+      ivaRete1: r2(num(res.ivaRete1 ?? res.ivaRete)), // retención 1% IVA (casilla 162); en DTE 2.0 se llama ivaRete
       reteRenta: r2(num(res.reteRenta)),   // retención renta
     }
   })
