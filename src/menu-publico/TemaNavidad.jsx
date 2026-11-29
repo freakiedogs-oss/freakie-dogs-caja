@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Tema navideño del menú de domicilios (28-nov-2026, Cesar).
-// Se activa solo del 1 de diciembre al 6 de enero (hora de El Salvador).
+// Se activa solo del 29 de noviembre al 6 de enero (hora de El Salvador).
 // Para probarlo fuera de fecha: ?tema=navidad · para apagarlo: ?tema=no
 //
 // Decora el menú SIN tocar su estructura: borde de bastón de caramelo, luces
@@ -21,7 +21,8 @@ export function temaNavidadActivo() {
   } catch { /* noop */ }
   const sv = new Date(Date.now() - 6 * 3600 * 1000) // El Salvador, UTC-6 sin DST
   const m = sv.getUTCMonth() + 1, d = sv.getUTCDate()
-  return m === 12 || (m === 1 && d <= 6)
+  // 29-nov-2026: Cesar lo adelantó; corre del 29 de noviembre al 6 de enero
+  return (m === 11 && d >= 29) || m === 12 || (m === 1 && d <= 6)
 }
 
 const CSS = `
