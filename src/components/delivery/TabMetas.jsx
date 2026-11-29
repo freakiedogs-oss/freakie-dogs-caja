@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Torre de Control · Metas de motoristas (27-nov-2026, Cesar)
 // Mes en curso: cuánto bono lleva cada motorista vs la meta en $ (config
-// `meta_bono_mes`), con viajes, dobles (≥ km_umbral_doble por calle),
+// `meta_bono_mes`), con viajes, dobles (km_umbral_doble..km_umbral_triple) y triples (> km_umbral_triple),
 // mandados, fuera de horario, km y proyección a fin de mes.
 // Lee por la RPC gateada torre_metas_motoristas(p_token); la meta se cambia con
 // torre_set_meta_bono (solo admin/superadmin/ejecutivo).
@@ -63,9 +63,9 @@ export default function TabMetas({ show = () => {} }) {
     .filter(m => suc === 'todas' || (m.sucursal || 'Sin sucursal') === suc), [data, suc]);
 
   const tot = useMemo(() => lista.reduce((a, m) => ({
-    viajes: a.viajes + n(m.viajes), dobles: a.dobles + n(m.dobles), bono: a.bono + n(m.bono),
+    viajes: a.viajes + n(m.viajes), dobles: a.dobles + n(m.dobles), triples: a.triples + n(m.triples), bono: a.bono + n(m.bono),
     llegan: a.llegan + (n(m.proyeccion) >= meta && meta > 0 ? 1 : 0),
-  }), { viajes: 0, dobles: 0, bono: 0, llegan: 0 }), [lista, meta]);
+  }), { viajes: 0, dobles: 0, triples: 0, bono: 0, llegan: 0 }), [lista, meta]);
 
   if (!token) return <div style={{ color: c.dim, padding: 20 }}>Entrá primero con tu PIN en la pestaña Pedidos.</div>;
   if (loading && !data) return <div style={{ color: c.dim, padding: 20 }}>Cargando metas…</div>;
@@ -89,7 +89,7 @@ export default function TabMetas({ show = () => {} }) {
             <div style={{ fontSize: 22, fontWeight: 800, color: c.text, marginTop: 2 }}>
               Meta por motorista: <span style={{ color: c.yellow }}>{fmt(meta)}</span>
             </div>
-            <div style={{ fontSize: 11, color: c.dim, marginTop: 2 }}>Doble = entrega de {n(data.umbral_km)} km o más por calle (Google Maps)</div>
+            <div style={{ fontSize: 11, color: c.dim, marginTop: 2 }}>Doble = {n(data.umbral_km)} a {n(data.umbral_triple_km ?? 21)} km · Triple = más de {n(data.umbral_triple_km ?? 21)} km, por calle (Google Maps)</div>
           </div>
           {data.puede_editar && (editando ? (
             <div style={{ display: 'flex', gap: 6 }}>
@@ -106,6 +106,7 @@ export default function TabMetas({ show = () => {} }) {
         <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
           <Chip etq="viajes" val={tot.viajes} col={c.purple} />
           <Chip etq="dobles" val={tot.dobles} col={c.orange} />
+          <Chip etq="triples" val={tot.triples} col={c.red} />
           <Chip etq="bono total" val={fmt(tot.bono)} col={c.green} />
           <Chip etq="llegan a la meta*" val={`${tot.llegan}/${lista.length}`} col={c.yellow} />
         </div>
@@ -160,6 +161,7 @@ export default function TabMetas({ show = () => {} }) {
               <Chip etq="viajes" val={m.viajes} col={c.purple} />
               <Chip etq="normales" val={m.normales} />
               <Chip etq="dobles" val={m.dobles} col={c.orange} />
+              <Chip etq="triples" val={m.triples} col={c.red} />
               <Chip etq="mandados" val={m.mandados} col={c.blue} />
               <Chip etq="fuera hor." val={m.fuera_horario} col={c.red} />
               <Chip etq="km" val={n(m.km).toFixed(0)} />

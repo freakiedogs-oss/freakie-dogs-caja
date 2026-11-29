@@ -26,18 +26,32 @@ const kpi  = (color) => ({ flex: 1, minWidth: 130, background: '#16213e', paddin
 const n = (x) => Number(x) || 0;
 const fmt = (x) => `$${n(x).toFixed(2)}`;
 
-// ── Bono por viaje (idéntico al de DeliveryView, no se cambia el cálculo) ─────
+// ── Bono por viaje (mismo criterio que _tarifa_viaje en la BD) ─────────────────
+// < km_umbral_doble = normal · doble..triple (inclusive) = doble · > km_umbral_triple = triple.
+function categoriaViaje(v, cfg) {
+  if (v.es_fuera_de_horario) return 'fuera';
+  if (v.tipo === 'mandado') return 'mandado';
+  const km = n(v.distancia_km);
+  if (km > (cfg.km_umbral_triple ?? 21)) return 'triple';
+  if (km >= (cfg.km_umbral_doble ?? 14)) return 'larga';
+  return 'normal';
+}
+const tarifaCat = (cat, cfg) => ({
+  normal: cfg.tarifa_entrega_normal ?? 0.5, larga: cfg.tarifa_entrega_larga ?? 1.0,
+  triple: cfg.tarifa_entrega_triple ?? 1.5, fuera: cfg.tarifa_fuera_horario ?? 3.0,
+  mandado: cfg.tarifa_mandado ?? 0.5,
+}[cat] ?? 0);
+const ETQ_CAT = { normal: 'Normal', larga: 'Doble', triple: 'Triple', fuera: 'Fuera de horario', mandado: 'Mandado' };
+
 function bonoDriver(viajes, cfg) {
-  const umbral   = cfg.km_umbral_doble ?? 17;
-  const fuera    = viajes.filter(v => v.es_fuera_de_horario).length;
-  const normal   = viajes.filter(v => !v.es_fuera_de_horario && v.tipo === 'entrega' && n(v.distancia_km) < umbral).length;
-  const larga    = viajes.filter(v => !v.es_fuera_de_horario && v.tipo === 'entrega' && n(v.distancia_km) >= umbral).length;
-  const mandados = viajes.filter(v => !v.es_fuera_de_horario && v.tipo === 'mandado').length;
-  const total    = normal * (cfg.tarifa_entrega_normal ?? 0.5)
-                 + larga  * (cfg.tarifa_entrega_larga  ?? 1.0)
-                 + fuera  * (cfg.tarifa_fuera_horario  ?? 3.0)
-                 + mandados * (cfg.tarifa_mandado       ?? 0.5);
-  return { normal, larga, fuera, mandados, total: Math.round(total * 100) / 100 };
+  const r = { normal: 0, larga: 0, triple: 0, fuera: 0, mandados: 0, total: 0 };
+  for (const v of viajes) {
+    const cat = categoriaViaje(v, cfg);
+    r[cat === 'mandado' ? 'mandados' : cat]++;
+    r.total += tarifaCat(cat, cfg);
+  }
+  r.total = Math.round(r.total * 100) / 100;
+  return r;
 }
 
 // ── Costo fijo patronal del driver (paga fija + ISSS + AFP) ───────────────────
@@ -189,6 +203,65 @@ export default function TabBonos({ user, show = () => {}, puedeAprobar = false }
     show('✅ Bono aprobado'); cargar();
   };
 
+  // ── Reporte descargable (Excel): resumen por motorista + detalle por viaje ──
+  const [descargando, setDescargando] = useState(false);
+  const descargar = async () => {
+    setDescargando(true);
+    try {
+      const XLSX = await import('xlsx');
+      const resumen = [], detalle = [];
+      for (const s of sucursales) for (const d of s.drivers) {
+        const km = d.vjs.reduce((x, v) => x + n(v.distancia_km), 0);
+        resumen.push({
+          Sucursal: `${s.store_code} ${s.nombre}`, Motorista: d.nombre,
+          Normales: d.bono.normal, Dobles: d.bono.larga, Triples: d.bono.triple,
+          'Fuera de horario': d.bono.fuera, Mandados: d.bono.mandados,
+          Viajes: d.vjs.length, Km: Math.round(km * 10) / 10,
+          'Bono ($)': d.bono.total, Estado: d.saved?.estado || 'sin guardar',
+        });
+        for (const v of [...d.vjs].sort((a, b) => (a.fecha + (a.recogido_sv || '')).localeCompare(b.fecha + (b.recogido_sv || '')))) {
+          const cat = categoriaViaje(v, cfg);
+          detalle.push({
+            Fecha: v.fecha, Sucursal: s.store_code, Motorista: d.nombre,
+            Orden: v.tipo === 'mandado' ? 'Mandado' : (v.orden_numero || ''),
+            Salida: v.recogido_sv ? v.recogido_sv.slice(11, 16) : '',
+            Km: v.distancia_km != null ? Math.round(n(v.distancia_km) * 10) / 10 : '',
+            Categoría: ETQ_CAT[cat], 'Bono ($)': tarifaCat(cat, cfg),
+          });
+        }
+      }
+      resumen.sort((a, b) => a.Sucursal.localeCompare(b.Sucursal) || b['Bono ($)'] - a['Bono ($)']);
+      const sum = k => resumen.reduce((x, r) => x + n(r[k]), 0);
+      resumen.push({
+        Sucursal: 'TOTAL', Motorista: '', Normales: sum('Normales'), Dobles: sum('Dobles'), Triples: sum('Triples'),
+        'Fuera de horario': sum('Fuera de horario'), Mandados: sum('Mandados'), Viajes: sum('Viajes'),
+        Km: Math.round(sum('Km') * 10) / 10, 'Bono ($)': Math.round(sum('Bono ($)') * 100) / 100, Estado: '',
+      });
+      const reglas = [
+        [`Reporte de bono de motoristas — ${fmtMes(mes)}`], [],
+        ['Categoría', 'Regla', 'Pago por viaje'],
+        ['Normal', `Menos de ${cfg.km_umbral_doble ?? 14} km por calle`, tarifaCat('normal', cfg)],
+        ['Doble', `De ${cfg.km_umbral_doble ?? 14} a ${cfg.km_umbral_triple ?? 21} km`, tarifaCat('larga', cfg)],
+        ['Triple', `Más de ${cfg.km_umbral_triple ?? 21} km`, tarifaCat('triple', cfg)],
+        ['Fuera de horario', 'Cualquier viaje después del cierre (reemplaza la de km)', tarifaCat('fuera', cfg)],
+        ['Mandado', 'Encargo que no es entrega de pedido', tarifaCat('mandado', cfg)],
+        [], [`Generado: ${new Date(Date.now() - 6 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ')} (hora SV)`],
+      ];
+      const wb = XLSX.utils.book_new();
+      const wsR = XLSX.utils.json_to_sheet(resumen);
+      wsR['!cols'] = [{ wch: 22 }, { wch: 28 }, ...Array(8).fill({ wch: 10 }), { wch: 12 }];
+      const wsD = XLSX.utils.json_to_sheet(detalle);
+      wsD['!cols'] = [{ wch: 11 }, { wch: 8 }, { wch: 28 }, { wch: 12 }, { wch: 7 }, { wch: 7 }, { wch: 16 }, { wch: 9 }];
+      const wsT = XLSX.utils.aoa_to_sheet(reglas);
+      wsT['!cols'] = [{ wch: 18 }, { wch: 52 }, { wch: 14 }];
+      XLSX.utils.book_append_sheet(wb, wsR, 'Resumen');
+      XLSX.utils.book_append_sheet(wb, wsD, 'Detalle por viaje');
+      XLSX.utils.book_append_sheet(wb, wsT, 'Tarifas');
+      XLSX.writeFile(wb, `bono_motoristas_${mes}.xlsx`);
+    } catch (e) { show('❌ No se pudo generar el reporte: ' + (e.message || e)); }
+    setDescargando(false);
+  };
+
   const colorPct = (p) => p == null ? c.dim : p <= 20 ? c.green : p <= 35 ? c.yellow : c.red;
 
   // ── Guard de sesión ─────────────────────────────────────────────────────────
@@ -229,6 +302,11 @@ export default function TabBonos({ user, show = () => {}, puedeAprobar = false }
             <div style={kpi(c.green)}><div style={{ fontSize: 10, color: c.dim }}>BONO VIAJES</div><div style={{ fontSize: 18, fontWeight: 700, color: c.green }}>{fmt(tot.bono)}</div></div>
             <div style={kpi(c.purple)}><div style={{ fontSize: 10, color: c.dim }}>VIAJES · DRIVERS</div><div style={{ fontSize: 18, fontWeight: 700, color: c.purple }}>{tot.viajes} · {tot.drivers}</div></div>
           </div>
+
+          <button onClick={descargar} disabled={descargando}
+            style={{ ...btn(descargando ? '#333' : c.blue, descargando ? c.dim : '#000'), width: '100%', marginBottom: 10 }}>
+            {descargando ? 'Generando…' : `📥 Descargar reporte de bono — ${fmtMes(mes)}`}
+          </button>
 
           {/* Comparación por sucursal */}
           <div style={card()}>
@@ -298,7 +376,7 @@ export default function TabBonos({ user, show = () => {}, puedeAprobar = false }
                         <div style={{ paddingLeft: 12 }}>
                           {/* Resumen de paga del driver */}
                           <div style={{ fontSize: 11, color: c.dim, padding: '4px 0' }}>
-                            Bono: Nrm {d.bono.normal} · Lrg {d.bono.larga} · F.Hr {d.bono.fuera} · Mnd {d.bono.mandados}
+                            Bono: Nrm {d.bono.normal} · Dbl {d.bono.larga} · Trp {d.bono.triple} · F.Hr {d.bono.fuera} · Mnd {d.bono.mandados}
                             {d.cuenta_salario && <> · Fija {fmt(d.costo.fija)} + ISSS {fmt(d.costo.isss)} + AFP {fmt(d.costo.afp)} = <b>{fmt(d.costo.total)}</b></>}
                           </div>
                           {/* Resumen de asistencia del mes */}
@@ -335,6 +413,7 @@ export default function TabBonos({ user, show = () => {}, puedeAprobar = false }
                                         <span>
                                           {v.tipo === 'mandado' ? '📦 Mandado' : (v.orden_numero || '—')}
                                           {v.es_fuera_de_horario && <span style={{ color: c.orange }}> · f.hr</span>}
+                                          {['larga', 'triple'].includes(categoriaViaje(v, cfg)) && <span style={{ color: c.yellow }}> · {ETQ_CAT[categoriaViaje(v, cfg)].toLowerCase()}</span>}
                                         </span>
                                         <span style={{ color: c.dim }}>
                                           {v.distancia_km != null && `${n(v.distancia_km).toFixed(1)} km`}

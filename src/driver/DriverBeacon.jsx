@@ -1572,7 +1572,7 @@ function Metricas({ yo }) {
       <div style={{ fontSize: 12, color: '#888', margin: '18px 0 8px', fontWeight: 700 }}>De dónde sale tu bono</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {(m.desglose || []).map(d => {
-          const emoji = { normal: '🛵', larga: '🛣️', fuera: '🌙', mandado: '📦' }[d.key] || '•'
+          const emoji = { normal: '🛵', larga: '🛣️', triple: '🚀', fuera: '🌙', mandado: '📦' }[d.key] || '•'
           const activo = d.cantidad > 0
           return (
             <div key={d.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center',
@@ -1592,7 +1592,7 @@ function Metricas({ yo }) {
         </div>
       </div>
       <div style={{ fontSize: 11, color: '#666', marginTop: 8 }}>
-        "Entregas largas" = {m.umbral_km} km o más. El bono se confirma al cierre del mes por administración.
+        Dobles = de {m.umbral_km} a {m.umbral_triple_km ?? 21} km · Triples = más de {m.umbral_triple_km ?? 21} km (por calle). El bono se confirma al cierre del mes por administración.
       </div>
     </div>
   )
