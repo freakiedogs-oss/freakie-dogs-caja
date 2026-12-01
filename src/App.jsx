@@ -1,4 +1,5 @@
-import { useState, useCallback, useEffect, lazy, Suspense } from 'react'
+import { useState, useCallback, useEffect, lazy, Suspense, Fragment } from 'react'
+import { EVENTO_SESION_ABIERTA } from './supabaseFinanzas'
 import Sidebar from './components/layout/Sidebar'
 import LoginScreen from './components/layout/LoginScreen'
 import UpdateGate from './components/layout/UpdateGate'
@@ -234,6 +235,15 @@ export default function App() {
   const [screen, setScreen] = useState('home')
   const [editCierre, setEditCierre] = useState(null)
   const { show, Toast } = useToast()
+
+  // Al abrirse la sesión de finanzas se vuelve a montar la pantalla actual
+  // para que rehaga sus consultas, sin recargar la página ni salir del ERP.
+  const [vueltaFin, setVueltaFin] = useState(0)
+  useEffect(() => {
+    const alAbrir = () => setVueltaFin(n => n + 1)
+    window.addEventListener(EVENTO_SESION_ABIERTA, alAbrir)
+    return () => window.removeEventListener(EVENTO_SESION_ABIERTA, alAbrir)
+  }, [])
 
   const handleLogout = useCallback(() => {
     setUser(null)
@@ -534,7 +544,7 @@ export default function App() {
       />
       <div className="main-content with-sidebar">
         <Suspense fallback={<LoadingScreen />}>
-          {renderScreen()}
+          <Fragment key={vueltaFin}>{renderScreen()}</Fragment>
         </Suspense>
       </div>
       <Toast />

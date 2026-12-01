@@ -6,16 +6,17 @@
 // este modal pide el PIN. Así no hay que repetir el prompt en las 6 pantallas
 // que leen datos cerrados.
 //
-// Al abrir la sesión se recarga la página: es la forma simple y confiable de
-// que TODAS las consultas de la pantalla se rehagan con la sesión nueva, sin
-// tener que cablear un re-fetch en cada componente.
+// Al abrir la sesión se avisa con un evento y `App` vuelve a montar la pantalla
+// actual: así TODAS sus consultas se rehacen con la sesión nueva sin cablear un
+// re-fetch en cada componente. No se recarga la página, porque eso devolvía al
+// usuario al login del ERP.
 //
 // La sesión dura 30 min (`staff_sesiones`) y se comparte con RRHH, SuperAdmin
 // y la subida de fotos del menú.
 // ────────────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react'
 import { paletaT as T } from '@/theme'
-import { abrirSesionFinanzas, EVENTO_SESION_REQUERIDA } from '../../supabaseFinanzas'
+import { abrirSesionFinanzas, EVENTO_SESION_REQUERIDA, EVENTO_SESION_ABIERTA } from '../../supabaseFinanzas'
 
 export default function SesionFinanzasModal() {
   const [abierto, setAbierto] = useState(false)
@@ -36,8 +37,8 @@ export default function SesionFinanzasModal() {
     setErr(''); setCargando(true)
     try {
       await abrirSesionFinanzas(pin)
-      // Recargar para que todas las consultas se rehagan ya con la sesión.
-      window.location.reload()
+      setAbierto(false); setPin(''); setCargando(false)
+      window.dispatchEvent(new CustomEvent(EVENTO_SESION_ABIERTA))
     } catch (e) {
       setErr(e.message || 'PIN incorrecto')
       setPin(''); setCargando(false)
