@@ -46,6 +46,9 @@ const FINANZAS_OBJETOS = new Set([
   // 139 empleados; era legible con la llave publica del bundle.
   'v_planilla_desglose_pl',
   'v_planilla_operativa_pl',
+  // 1-dic-2026: comparativo de ventas del Dashboard Financiero. Lee
+  // `v_pos_ventas_diario`, cerrada a la llave pública.
+  'fn_ventas_comparativo_igualado',
 ]);
 
 // Ojo: `staff_login` (torre de delivery) emite sesiones para roles que NO

@@ -350,7 +350,7 @@ export default function FinanzasDashboard({ user }) {
         fetchAll('peya_liquidaciones', 'id, semana_inicio, semana_fin, fecha_deposito, monto_depositado, notas', null),
         fetchAll('planillas',
           'periodo, fecha_pago, total_bruto, total_neto, total_patronal, estado',
-          q => q.gte('fecha_pago', '2026-01-01')),
+          q => q.gte('fecha_pago', '2026-01-01'), dbFin),
         fetchAll('v_planilla_por_sucursal',
           'fecha, store_code, monto, n_empleados',
           q => q.gte('fecha', '2026-01-01')),

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { db } from '../../supabase'
+import { dbFin } from '../../supabaseFinanzas'
 
 /**
  * Card "Ventas por Sucursal — Apples to Apples"
@@ -26,7 +26,7 @@ export default function CardVentasComparativo() {
 
   const cargar = useCallback(async () => {
     try {
-      const r = await db.rpc('fn_ventas_comparativo_igualado')
+      const r = await dbFin.rpc('fn_ventas_comparativo_igualado')
       if (r && Array.isArray(r.data) && !r.error) {
         setRows(r.data)
       } else {
