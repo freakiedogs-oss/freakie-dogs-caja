@@ -1,5 +1,11 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 30-Nov-2026 — PeYa en las 5 sucursales + fix «Se acabó» con combos de mismo nombre
+- Pase de S001/S002/S003/S004/S006 a integración directa: PeYa configuró la POS API (correo 05:57), push de catálogo único a las 5 (`SVFREAKIEDOGSPROD0001-1796054089881`, 126 ítems, sólo falla 1 imagen como en la piloto), PeYa las abrió por su horario a las 11:00 y el Open nuestro confirmó a las 12:14. Primer día: 0.4 s promedio para aceptar, todo entra al POS.
+- **Ojo:** sin turno abierto, `peya_auto_decidir` rechaza con CLOSED (Metro perdió 1 pedido a las 11:10; su caja abrió 11:16). La caja tiene que abrir antes que el horario de PeYa.
+- **Bug «Se acabó»:** en PeYa «Super Freak» es el COMBO (hamburguesa + bebida + papas), no existe suelta; la opción B excluía combos, así que Metro y Cafetalón marcaban Super Freak y seguían entrando pedidos. Fix (`20261130_peya_se_acabo_combo_mismo_nombre.sql`): se apaga el combo cuyo título PeYa coincide con el producto marcado, y «Combo X» apaga el combo PeYa «X». Un combo que sólo CONTIENE el producto sigue sin apagarse. Se re-encolaron todos los bloqueos activos (incluye los de las 5 nuevas, que nunca habían llegado a PeYa).
+- Impresión Venecia 30-nov: no era la impresora; abrieron el POS en Chrome (modo `rawbt`) en vez de la app Freakie POS (modo `app`). Se ve en `pos_impresion_log.modo`.
+
 ## 28-Nov-2026 — «Se acabó» de la caja también apaga en PedidosYa
 - Pedido de Jose: la pestaña «Se acabó» (`producto_bloqueo`) es el único lugar por sucursal. Ahora el trigger `trg_peya_item_bloqueo` encola en `peya_item_cola`, y `peya-horario` (cron por minuto) llama a `PUT …/catalog/items/availability` para la tienda PeYa de esa sucursal.
 - Mapeo con `peya_items_de_clave` (por `clave_producto` del título en el catálogo PeYa):
