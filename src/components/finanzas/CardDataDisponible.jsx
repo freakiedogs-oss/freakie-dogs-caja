@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { db } from '../../supabase'
+import { dbFin } from '../../supabaseFinanzas'
 import { useToast } from '../../hooks/useToast'
 
 /**
@@ -30,7 +31,7 @@ export default function CardDataDisponible() {
       setLoadError(true)
     }
     try {
-      const r2 = await db.rpc('fn_ventas_comparativo_igualado')
+      const r2 = await dbFin.rpc('fn_ventas_comparativo_igualado')
       if (r2 && Array.isArray(r2.data) && !r2.error) setCompIgualado(r2.data)
     } catch (e) {
       console.warn('CardDataDisponible fn_ventas:', e && e.message)
