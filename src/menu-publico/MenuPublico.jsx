@@ -2355,6 +2355,43 @@ function Checkout({ items, total, onClose, onEnviado,
     }, 300)
     return () => { vivo = false; clearTimeout(t) }
   }, [telDigitos])
+  // Cupón de regalo (30-nov-2026): lo da un gerente/RRHH con código de 5. Aparece
+  // solo con el teléfono del cliente o escribiendo el código. Gana a los demás
+  // beneficios (cupón $2, Queso Frito, Esperá y ahorrá quedan guardados).
+  const [regalosTel, setRegalosTel] = useState([])
+  const [regaloSel, setRegaloSel] = useState(null)
+  const [codRegalo, setCodRegalo] = useState('')
+  const [codRegaloMsg, setCodRegaloMsg] = useState('')
+  const [verCodRegalo, setVerCodRegalo] = useState(false)
+  useEffect(() => {
+    if (telDigitos.length < 8) { setRegalosTel([]); return }
+    let vivo = true
+    const t = setTimeout(() => {
+      db.rpc('cupon_regalo_web', { p_telefono: telDigitos, p_codigo: null })
+        .then(({ data }) => vivo && setRegalosTel(Array.isArray(data) ? data : []))
+        .catch(() => {})
+    }, 300)
+    return () => { vivo = false; clearTimeout(t) }
+  }, [telDigitos])
+  const aplicarCodRegalo = async () => {
+    const cod = codRegalo.toUpperCase().replace(/[^A-Z0-9]/g, '')
+    if (cod.length !== 5) { setCodRegaloMsg('El código tiene 5 letras o números'); return }
+    const { data } = await db.rpc('cupon_regalo_web', { p_telefono: null, p_codigo: cod })
+    if (!data?.length) { setCodRegaloMsg('Ese código no existe, ya se usó o venció'); return }
+    setCodRegaloMsg(''); setRegaloSel(data[0]); setVerCodRegalo(false)
+  }
+  const normNom = (s) => String(s || '').trim().toLowerCase()
+  const lineaRegalo = regaloSel?.tipo === 'producto'
+    ? items.filter(i => normNom(i.nombre) === normNom(regaloSel.producto)).sort((a, b) => b.precio - a.precio)[0] : null
+  const descRegalo = !regaloSel ? 0
+    : regaloSel.tipo === 'producto' ? (lineaRegalo ? Math.min(Number(lineaRegalo.precio) || 0, total) : 0)
+    : regaloSel.tipo === 'monto' ? Math.min(Number(regaloSel.valor) || 0, total)
+    : regaloSel.tipo === 'pct' ? Math.round(total * (Number(regaloSel.valor) || 0)) / 100
+    : 0
+  const regaloEnvio = regaloSel?.tipo === 'envio' && tipo === 'delivery'
+  // El regalo «no aplica todavía» (falta el producto, o es envío y es para recoger)
+  const regaloPendiente = !!regaloSel && ((regaloSel.tipo === 'producto' && !lineaRegalo) || (regaloSel.tipo === 'envio' && tipo !== 'delivery'))
+
   // Regalo de bienvenida del teléfono que se está usando (el servidor decide).
   const [regaloCk, setRegaloCk] = useState(null)
   useEffect(() => {
@@ -2367,7 +2404,7 @@ function Checkout({ items, total, onClose, onEnviado,
     }, 300)
     return () => { vivo = false; clearTimeout(t) }
   }, [telDigitos])
-  const regaloAplicaCk = !!regaloCk && !regaloBloqueado && total >= Number(regaloCk.minimo || 7.99)
+  const regaloAplicaCk = !regaloSel && !!regaloCk && !regaloBloqueado && total >= Number(regaloCk.minimo || 7.99)
   // «Esperá y ahorrá» (16-nov-2026, Cesar): solo aparece cuando la sucursal
   // que le toca está saturada. 10% con tope; no se combina con el cupón (el
   // cupón queda guardado). El servidor revalida todo y decide el monto.
@@ -2396,11 +2433,11 @@ function Checkout({ items, total, onClose, onEnviado,
     return () => { vivo = false; clearTimeout(t0); clearInterval(t) }
   }, [tipo, ubic?.lat, ubic?.lng, telDigitos])
   useEffect(() => { if (!espEst) setEspera(false) }, [espEst])
-  const esperaActiva = espera && !!espEst && !programar
+  const esperaActiva = espera && !!espEst && !programar && !regaloSel
   const descEspera = esperaActiva
     ? Math.min(Math.round(total * Number(espEst.pct || 10)) / 100, Number(espEst.tope || 3)) : 0
-  const descCupon = !esperaActiva && !regaloAplicaCk && cuponCk && total >= Number(cuponCk.minimo || 19.99) ? Number(cuponCk.monto) || 0 : 0
-  const totalConEnvio = Math.max(0, total + costoEnvio - descCupon - descEspera)
+  const descCupon = !regaloSel && !esperaActiva && !regaloAplicaCk && cuponCk && total >= Number(cuponCk.minimo || 19.99) ? Number(cuponCk.monto) || 0 : 0
+  const totalConEnvio = Math.max(0, total + (regaloEnvio ? 0 : costoEnvio) - descCupon - descEspera - descRegalo)
   const cumpleMinimo = envio ? (envio.cumple_minimo ?? true) : (total >= NEGOCIO.consumoMinimo || tipo === 'pickup')
 
   // Valida el formulario. Lo usan los dos caminos: el de efectivo y el del
@@ -2467,6 +2504,7 @@ function Checkout({ items, total, onClose, onEnviado,
           paga_con: metodoPago === 'efectivo' ? (parseFloat(pagaCon) || null) : null,
           notas_cliente: notas.trim() || null,
           espera: tipo === 'delivery' && esperaActiva ? true : undefined,
+          cupon_regalo: regaloSel && !regaloPendiente ? regaloSel.codigo : undefined,
           programado_para: programar && progSlot ? progSlot : undefined,
           llega_en_min: tipo === 'pickup' && !programar && llegaEn > 0 ? String(llegaEn) : undefined,
           items: items.map(i => ({
@@ -2525,7 +2563,7 @@ function Checkout({ items, total, onClose, onEnviado,
       }))
     } catch (err) {
       console.error('Error enviando pedido:', err)
-      setError('No se pudo enviar el pedido. Intentá otra vez o llamanos.')
+      setError(/regalo/i.test(err?.message || '') ? err.message : 'No se pudo enviar el pedido. Intentá otra vez o llamanos.')
     } finally {
       setEnviando(false)
     }
@@ -2872,6 +2910,59 @@ function Checkout({ items, total, onClose, onEnviado,
             )
           })()}
 
+          {/* CUPÓN DE REGALO (30-nov-2026): por teléfono o por código */}
+          <div className="mp-field">
+            {regaloSel ? (
+              <div style={{ background: regaloPendiente ? '#FAEEDA' : '#EAF3DE', border: `1px solid ${regaloPendiente ? '#EF9F27' : '#97C459'}`,
+                            borderRadius: 12, padding: '10px 12px', color: regaloPendiente ? '#633806' : '#27500A', fontSize: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span>🎁 <b>{regaloPendiente ? 'Tu regalo' : 'Regalo aplicado'}</b><br />
+                    <span style={{ fontSize: 12 }}>{regaloSel.descripcion} · código {regaloSel.codigo}</span></span>
+                  {!regaloPendiente && <b>{regaloEnvio ? 'Envío $0' : regaloSel.tipo === 'producto' ? 'GRATIS' : `−${fmt(descRegalo)}`}</b>}
+                </div>
+                {regaloPendiente && (
+                  <div style={{ fontSize: 12.5, marginTop: 6 }}>
+                    {regaloSel.tipo === 'producto' ? `Agregá 1 ${regaloSel.producto} a tu pedido y te sale gratis.` : 'El envío gratis es para pedidos a domicilio.'}
+                  </div>
+                )}
+                {(cuponCk || regaloCk) && !regaloPendiente && (
+                  <div style={{ fontSize: 11.5, marginTop: 6, opacity: .85 }}>Tus otros beneficios no se combinan con este regalo: te quedan guardados 🎁</div>
+                )}
+                <button type="button" onClick={() => setRegaloSel(null)}
+                        style={{ background: 'none', border: 'none', color: 'inherit', textDecoration: 'underline', fontSize: 12, marginTop: 6, padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  Guardarlo para otra vez
+                </button>
+              </div>
+            ) : regalosTel.length > 0 ? (
+              <div style={{ background: '#FAEEDA', border: '1px solid #EF9F27', borderRadius: 12, padding: '10px 12px', color: '#633806', fontSize: 14 }}>
+                🎁 <b>{regalosTel[0].nombre ? `${regalosTel[0].nombre}, tenés` : 'Tenés'} un regalo:</b> {regalosTel[0].descripcion}
+                <div style={{ fontSize: 11.5, marginTop: 4, opacity: .85 }}>Código {regalosTel[0].codigo} · vence en {regalosTel[0].dias} días</div>
+                <button type="button" className="mp-btn-checkout" style={{ marginTop: 8, padding: 10 }} onClick={() => setRegaloSel(regalosTel[0])}>
+                  Usarlo en este pedido
+                </button>
+              </div>
+            ) : verCodRegalo ? (
+              <div>
+                <label>Código de regalo</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input value={codRegalo} maxLength={5} placeholder="K7M4Q" autoCapitalize="characters"
+                         onChange={e => { setCodRegalo(e.target.value.toUpperCase()); setCodRegaloMsg('') }}
+                         style={{ flex: 1, letterSpacing: 3, fontWeight: 800, textTransform: 'uppercase' }} />
+                  <button type="button" onClick={aplicarCodRegalo}
+                          style={{ border: '1.5px solid #E63946', color: '#E63946', background: '#fff', borderRadius: 10, padding: '0 14px', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    Aplicar
+                  </button>
+                </div>
+                {codRegaloMsg && <div className="mp-error" style={{ marginTop: 6 }}>{codRegaloMsg}</div>}
+              </div>
+            ) : (
+              <button type="button" onClick={() => setVerCodRegalo(true)}
+                      style={{ background: 'none', border: 'none', color: '#E63946', fontWeight: 700, fontSize: 13.5, padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
+                🎟 ¿Tenés un código de regalo?
+              </button>
+            )}
+          </div>
+
           {/* MÉTODO DE PAGO */}
           <div className="mp-field">
             <label>Método de pago</label>
@@ -2945,6 +3036,12 @@ function Checkout({ items, total, onClose, onEnviado,
               <div className="mp-resumen-row" style={{ color: '#E63946', fontWeight: 700 }}>
                 <span>🎁 {regaloCk.nombre} de regalo</span>
                 <span>GRATIS</span>
+              </div>
+            )}
+            {regaloSel && !regaloPendiente && (descRegalo > 0 || regaloEnvio) && (
+              <div className="mp-resumen-row" style={{ color: '#27500A', fontWeight: 700 }}>
+                <span>🎁 Regalo {regaloSel.codigo}</span>
+                <span>{regaloEnvio ? `−${fmt(costoEnvio)} envío` : `−${fmt(descRegalo)}`}</span>
               </div>
             )}
             {descCupon > 0 && (

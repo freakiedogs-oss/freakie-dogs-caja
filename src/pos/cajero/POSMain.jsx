@@ -14,6 +14,7 @@ import PreparadoModal from '../PreparadoModal'
 import { useToast } from '../../hooks/useToast'
 import { usePeyaIdObligatorio } from '../peyaId'
 import PaxEditorModal from './PaxEditorModal'
+import CanjearCuponModal from './CanjearCuponModal'
 
 // ──────────────────────────────────────────────
 // Constantes de display
@@ -301,6 +302,9 @@ export default function POSMain({ user, cuentaCtx, onBack, onLogout, onReport })
   // empleado" en el corte — el ticket ahora los lista en su propio apartado.
   const [descuentoCategoria, setDescuentoCategoria] = useState('')
   const [descuentoEmpleadoId, setDescuentoEmpleadoId] = useState('') // ficha real del empleado (consistencia)
+  // Cupón de regalo (30-nov-2026): reservado al aplicarlo, se liga a la cuenta al cobrar.
+  const [cuponRegalo, setCuponRegalo] = useState(null)   // {id, codigo, descripcion, cliente, valor}
+  const [showCupon, setShowCupon] = useState(false)
   const [empleadosLista, setEmpleadosLista] = useState(null)         // null = aún no cargada
   const [sucursalIdLocal, setSucursalIdLocal] = useState(null)
   // Quién atiende la mesa (dueño de la venta para Desempeño Meseros / propina por meta).
@@ -1304,6 +1308,15 @@ export default function POSMain({ user, cuentaCtx, onBack, onLogout, onReport })
         if (updErr) throw new Error('Error al marcar cobrada: ' + updErr.message)
       }
 
+      // 1b. Cupón de regalo: queda ligado a esta cuenta (best-effort, no bloquea el cobro).
+      //     Si la cajera cambió el descuento por otro, el cupón se libera.
+      if (cuponRegalo?.id) {
+        const sigueAplicado = descuentoTipo === 'monto' && descuentoMotivo === `Cupón ${cuponRegalo.codigo}`
+        db.rpc(sigueAplicado ? 'cupon_regalo_confirmar' : 'cupon_regalo_liberar',
+          sigueAplicado ? { p_quien: user.id, p_id: cuponRegalo.id, p_cuenta_id: currentCuentaId } : { p_quien: user.id, p_id: cuponRegalo.id })
+          .then(() => {}, () => {})
+      }
+
       // 2. Insertar ítems nuevos si hay
       if (itemsToSave.length > 0) {
         const toInsert = itemsToSave.map(it => ({
@@ -1869,6 +1882,16 @@ export default function POSMain({ user, cuentaCtx, onBack, onLogout, onReport })
               </button>
             )}
 
+            {(perms.descuento || perms.cobrar) && items.length > 0 && (
+              <button
+                className="pos-header-btn"
+                style={{ width: '100%', marginTop: 4, fontSize: 12, padding: '6px 0', color: '#2dd4a8', borderColor: '#2dd4a833' }}
+                onClick={() => setShowCupon(true)}
+              >
+                🎟 {cuponRegalo ? `Cupón ${cuponRegalo.codigo}: -$${Number(cuponRegalo.valor).toFixed(2)}` : 'Canjear cupón'}
+              </button>
+            )}
+
             {hasNew && (
               <button className="pos-clear-btn" onClick={clearNewItems}>
                 🗑 Limpiar nuevos
@@ -2159,6 +2182,11 @@ export default function POSMain({ user, cuentaCtx, onBack, onLogout, onReport })
                   setDescuentoCategoria('')
                   setDescuentoEmpleadoId('')
                   setShowDiscountModal(false)
+                  // Si el descuento era un cupón de regalo, se libera para que el cliente lo use otro día
+                  if (cuponRegalo?.id) {
+                    db.rpc('cupon_regalo_liberar', { p_quien: user.id, p_id: cuponRegalo.id }).then(() => {}, () => {})
+                    setCuponRegalo(null)
+                  }
                 }}
               >
                 🗑 Quitar descuento
@@ -2172,6 +2200,48 @@ export default function POSMain({ user, cuentaCtx, onBack, onLogout, onReport })
             }}>Cancelar</button>
           </div>
         </div>
+      )}
+
+      {/* Modal: Canjear cupón de regalo */}
+      {showCupon && (
+        cuponRegalo ? (
+          <div className="pos-modal-overlay" onClick={() => setShowCupon(false)}>
+            <div className="pos-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 360 }}>
+              <div className="pos-modal-title">🎟 Cupón {cuponRegalo.codigo}</div>
+              <div style={{ color: '#8b8997', fontSize: 13, margin: '6px 0 14px' }}>
+                {cuponRegalo.descripcion} · {cuponRegalo.cliente}<br />Aplicado: −${Number(cuponRegalo.valor).toFixed(2)}
+              </div>
+              <button className="pos-cancelar-btn" style={{ color: '#f87171' }} onClick={() => {
+                db.rpc('cupon_regalo_liberar', { p_quien: user.id, p_id: cuponRegalo.id }).then(() => {}, () => {})
+                if (descuentoMotivo === `Cupón ${cuponRegalo.codigo}`) {
+                  setDescuento(0); setDescuentoTipo(null); setDescuentoMotivo(''); setDescuentoCategoria(''); setDescuentoEmpleadoId('')
+                }
+                setCuponRegalo(null); setShowCupon(false)
+                toast.info('Cupón quitado: el cliente lo puede usar otro día')
+              }}>🗑 Quitar cupón</button>
+              <button className="pos-cancelar-btn" onClick={() => setShowCupon(false)}>Cerrar</button>
+            </div>
+          </div>
+        ) : (
+          <CanjearCuponModal
+            user={user}
+            storeCode={storeCode}
+            items={items}
+            subtotal={subtotal}
+            descuentoActual={descuentoMonto}
+            onClose={() => setShowCupon(false)}
+            onAplicar={(cp) => {
+              setDescuento(Math.round(cp.valor * 100) / 100)
+              setDescuentoTipo('monto')
+              setDescuentoMotivo(`Cupón ${cp.codigo}`)
+              setDescuentoCategoria('promo')
+              setDescuentoEmpleadoId('')
+              setCuponRegalo(cp)
+              setShowCupon(false)
+              toast.success(`Cupón ${cp.codigo} aplicado: −$${cp.valor.toFixed(2)}`)
+            }}
+          />
+        )
       )}
 
       {/* Modal: Transfer de mesa */}

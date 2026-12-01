@@ -1,0 +1,6 @@
+-- 30-nov-2026 · Cupones de regalo (Cesar) — APLICADO en Supabase vía apply_migration:
+--   cupones_regalo_base, cupones_regalo_en_crear_pedido, cupones_regalo_envio_fix,
+--   cupones_regalo_reservar_misma_caja
+-- Tabla public.cupones_regalo + RPCs cupon_regalo_* (ver memoria.md 30-Nov-2026).
+-- crear_pedido_delivery se parcheó con replace() sobre su definición: acepta p.cupon_regalo.
+-- Este archivo es solo la nota; la definición vigente está en la base.
