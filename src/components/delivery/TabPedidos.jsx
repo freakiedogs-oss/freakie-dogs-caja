@@ -261,6 +261,10 @@ function FranjaEntregados({ entregados, abierto, onToggle, ocupado, onRegresar }
   const promTotal = entregados.length
     ? Math.round(entregados.reduce((a, e) => a + (e.total_min || 0), 0) / entregados.length)
     : null;
+  // Dinero entregado hoy (1-dic-2026, Cesar): total y cuánto fue en efectivo
+  const dinero = entregados.reduce((a, e) => a + (Number(e.total) || 0), 0);
+  const efectivo = entregados.filter(e => e.metodo_pago === 'efectivo').reduce((a, e) => a + (Number(e.total) || 0), 0);
+  const usd = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const ETAPAS = [
     { k: 'recibida',   t: 'Por cobrar', col: c.yellow },
@@ -278,6 +282,11 @@ function FranjaEntregados({ entregados, abierto, onToggle, ocupado, onRegresar }
         <span style={{ fontSize: 14 }}>✅</span>
         <span style={{ fontWeight: 800, fontSize: 13.5 }}>Entregados hoy</span>
         <span style={{ fontSize: 13, fontWeight: 800, color: c.green }}>{entregados.length}</span>
+        {entregados.length > 0 && (
+          <span style={{ fontSize: 13, fontWeight: 800, color: c.text }}>
+            · {usd(dinero)} <span style={{ fontSize: 11.5, fontWeight: 600, color: c.dim }}>({usd(efectivo)} en efectivo)</span>
+          </span>
+        )}
         {promTotal != null && (
           <span style={{ fontSize: 11.5, color: c.dim }}>· promedio {promTotal} min puerta a puerta</span>
         )}
