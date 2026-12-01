@@ -241,6 +241,8 @@ export const NAV_SECTIONS = [
       // Recontactar clientes de domicilio por WhatsApp + meta de pedidos (Karina, M001)
       // Cupones de regalo con motivo (30-nov-2026, Cesar): 1 uso, 30 días, caja y web
       { key: 'cupones', label: 'Cupones de regalo', icon: '🎟️', roles: ['gerente', 'rrhh', 'admin', 'ejecutivo', 'superadmin', 'jefe_casa_matriz'] },
+      // Reportes de motoristas (1-dic-2026, Jose): mandados, km mal, fuera de horario → aprueba el jefe
+      { key: 'reportes-motoristas', label: 'Reportes de motoristas', icon: '🙋', roles: ['gerente', 'jefe_casa_matriz', 'admin', 'ejecutivo', 'superadmin'] },
       { key: 'clientes-domicilio', label: 'Clientes Domicilio', icon: '💬', roles: ['domicilios', 'gerente', 'admin', 'ejecutivo', 'superadmin'] },
       { key: 'delivery', label: 'Panel Delivery', icon: '🛵', roles: ['ejecutivo', 'despachador', 'domicilios', 'motorista', 'motorista_interno', 'gerente', 'admin'] },
     ],

@@ -76,6 +76,7 @@ const MiAsistencia       = lazy(() => import('./components/empleado/MiAsistencia
 const MiBoleta           = lazy(() => import('./components/empleado/MiBoleta'))
 const HorariosView       = lazy(() => import('./components/rrhh/HorariosView'))
 const CuponesView        = lazy(() => import('./components/marketing/CuponesView'))
+const ReportesMotoristasView = lazy(() => import('./components/delivery/ReportesMotoristasView'))
 const Amonestaciones     = lazy(() => import('./components/rrhh/Amonestaciones'))
 const UsuariosPinView    = lazy(() => import('./components/rrhh/UsuariosPinView'))
 const PropinasView       = lazy(() => import('./components/rrhh/PropinasView'))
@@ -109,7 +110,7 @@ const ROLE_DEFAULTS = {
   cajera: ['mi-desempeno', 'agrandados', 'cierre', 'reporte', 'deposito', 'conteo'],
   mesero: ['mi-desempeno', 'mi-boleta', 'mi-asistencia'],
   mesera: ['mi-desempeno', 'mi-boleta', 'mi-asistencia'],
-  gerente: ['agrandados', 'cierre', 'reporte', 'incidentes', 'conteo', 'horarios', 'kpis-venta', 'planilla-sucursal', 'resultados-delivery', 'cupones'],
+  gerente: ['agrandados', 'cierre', 'reporte', 'incidentes', 'conteo', 'horarios', 'kpis-venta', 'planilla-sucursal', 'resultados-delivery', 'cupones', 'reportes-motoristas'],
   admin: ['admin', 'kpis-venta', 'recepcion-dte', 'recepcion', 'despacho'],
   ejecutivo: ['kpis-venta', 'finanzas-dashboard', 'rentabilidad', 'superadmin-panel'],
   superadmin: ['superadmin-panel', 'kpi-delivery', 'kpi-despacho', 'kpis-venta', 'kpi-ventas-totales', 'finanzas-dashboard', 'admin'],
@@ -409,6 +410,8 @@ export default function App() {
         return <HorariosView user={user} />
       case 'cupones':
         return <CuponesView user={user} />
+      case 'reportes-motoristas':
+        return <ReportesMotoristasView user={user} />
       case 'amonestaciones':
         return <Amonestaciones user={user} onBack={() => setScreen('home')} />
       case 'usuarios-pin':

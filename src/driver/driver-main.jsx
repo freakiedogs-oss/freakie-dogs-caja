@@ -2,11 +2,16 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import PantallaDeError from '../components/ui/PantallaDeError'
 import DriverBeacon from './DriverBeacon'
+import AprobarReporte from './reportes/AprobarReporte'
+
+// /driver?aprobar=<token> → página donde el jefe aprueba un reporte que el
+// motorista le mandó por WhatsApp (no toca la sesión del motorista).
+const linkAprobar = new URLSearchParams(location.search).get('aprobar')
 
 ReactDOM.createRoot(document.getElementById('driver-root')).render(
   <React.StrictMode>
     <PantallaDeError>
-      <DriverBeacon />
+      {linkAprobar ? <AprobarReporte link={linkAprobar} /> : <DriverBeacon />}
     </PantallaDeError>
   </React.StrictMode>
 )
