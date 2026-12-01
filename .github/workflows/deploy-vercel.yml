@@ -1,0 +1,51 @@
+name: Deploy a Vercel
+
+# Publica el ERP en Vercel desde GitHub Actions con un token del equipo, para
+# que el deploy no dependa de quién hizo el commit.
+# Por ahora solo se lanza a mano (Actions → Deploy a Vercel → Run workflow).
+# El deploy automático de Vercel por Git sigue activo; cuando este flujo quede
+# validado se cambia el disparador a `push` y se apaga el de Vercel.
+
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: Entorno de Vercel
+        type: choice
+        options: [preview, production]
+        default: preview
+
+concurrency:
+  group: deploy-vercel-${{ inputs.entorno }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Vercel CLI
+        run: npm install --global vercel@65.14.0
+
+      - name: Traer configuración del proyecto
+        run: vercel pull --yes --environment=${{ inputs.entorno }} --token="$VERCEL_TOKEN"
+
+      - name: Build
+        run: vercel build ${{ inputs.entorno == 'production' && '--prod' || '' }} --token="$VERCEL_TOKEN"
+
+      - name: Deploy
+        run: |
+          url=$(vercel deploy --prebuilt ${{ inputs.entorno == 'production' && '--prod' || '' }} --token="$VERCEL_TOKEN")
+          echo "Publicado en: $url" >> "$GITHUB_STEP_SUMMARY"
