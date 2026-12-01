@@ -1,5 +1,12 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 1-Dic-2026 — PeYa: rechazo por «Se acabó», «No lo podemos preparar», ventas anuladas de cancelados tras retiro
+- **Por qué:** Metro anulaba en la caja un Super Freak ya aceptado (PeYa #2434) y el pedido seguía vivo en PedidosYa. La API de DH sólo acepta `ITEM_UNAVAILABLE` ANTES de aceptar (shared-components.yaml), y la aceptación es automática (0.4 s): después no hay forma de cancelarlo por API.
+- **Rechazo automático:** `peya_auto_decidir` llama `peya_pedido_agotados(orden)`: compara todos los `remoteCode` del pedido (`$.products.**.remoteCode`) con los ids que `peya_item_cola` mandó a apagar para cada `producto_bloqueo` activo de la sucursal → rechaza `ITEM_UNAVAILABLE` «Se acabó: X». Cubre el minuto de desfase del sync y los combos que contienen el producto. Ante error, acepta.
+- **«No lo podemos preparar»** (bandeja PeYa, pedido aceptado/preparado): PIN de gerente + motivo → `peya_reportar_sin_cumplir` (columnas `peya_ordenes.sin_cumplir_*`), nota «⛔ NO PREPARAR» en `pos_cocina_queue`, nota interna en la cuenta, y la tarjeta dice que hay que cancelarlo con soporte de PedidosYa. NO cancela en PeYa (no se puede).
+- **Cancelado por PeYa después del retiro:** antes la cuenta quedaba `cobrada` con nota; ahora `_peya_anular_cuenta_cobrada` la pasa a `cancelada` y anula el pago `pedidos_ya` (nunca si tiene DTE). Se aplicó a los 8 existentes (28-nov→1-dic, $110.36: M001 5980/5984/6013/6082/6102/6125, S004 9432, S006 2432). Los turnos ya cerrados conservan su `sistema_pedidos_ya` como snapshot. `peya_ensayo_pedido` actualizado a la nueva expectativa.
+- Hallazgos: Super Freak #2432 (30-nov) entró por el bug de combos ya corregido; #2434 (1-dic) entró 2 min antes de marcarlo (las marcas vencen 6:00 a.m.). Commit main 1a3f0c7, migración `20261201_peya_anular_cancelados_y_agotados.sql`.
+
 ## 30-Nov-2026 — PeYa en las 5 sucursales + fix «Se acabó» con combos de mismo nombre
 - Pase de S001/S002/S003/S004/S006 a integración directa: PeYa configuró la POS API (correo 05:57), push de catálogo único a las 5 (`SVFREAKIEDOGSPROD0001-1796054089881`, 126 ítems, sólo falla 1 imagen como en la piloto), PeYa las abrió por su horario a las 11:00 y el Open nuestro confirmó a las 12:14. Primer día: 0.4 s promedio para aceptar, todo entra al POS.
 - **Ojo:** sin turno abierto, `peya_auto_decidir` rechaza con CLOSED (Metro perdió 1 pedido a las 11:10; su caja abrió 11:16). La caja tiene que abrir antes que el horario de PeYa.
