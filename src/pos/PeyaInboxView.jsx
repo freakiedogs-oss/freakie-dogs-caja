@@ -354,6 +354,106 @@ function HojaPinGerente({ titulo, detalle, onCerrar, onOk }) {
   )
 }
 
+// «No lo podemos preparar» (1-dic-2026). Con la aceptación automática el pedido ya
+// está aceptado cuando aparece, y para un pedido aceptado PedidosYa NO deja
+// cancelarlo por la API con «se acabó». Esto deja constancia (PIN de gerente), le
+// avisa a cocina que no lo arme y le dice a la tienda qué hacer: cancelarlo con
+// soporte de PedidosYa. Sacarlo de la cuenta en la caja NO lo cancela en PeYa.
+const MOTIVOS_SIN_CUMPLIR = [
+  'Se acabó un producto',
+  'Problema en cocina o equipo',
+  'Otro',
+]
+
+function ConstanciaSinCumplir({ p }) {
+  if (!p.sin_cumplir_at) return null
+  return (
+    <div style={{
+      padding: '10px 15px', borderTop: `1px solid ${C.borde}`, background: '#2a1116',
+      fontSize: 12.5, color: '#ffc9cf', lineHeight: 1.4,
+    }}>
+      ⛔ No se puede preparar · {p.sin_cumplir_motivo}
+      {p.sin_cumplir_nota ? ` · ${p.sin_cumplir_nota}` : ''} · reportó {p.sin_cumplir_por} {hora(p.sin_cumplir_at)}
+      <div style={{ marginTop: 4, fontWeight: 700 }}>
+        Falta cancelarlo con soporte de PedidosYa (chat de ayuda para socios). No lo saqués de la cuenta en la caja.
+      </div>
+    </div>
+  )
+}
+
+function HojaSinCumplir({ pedido, onCerrar, onConfirmar, enviando }) {
+  const [motivo, setMotivo] = useState('')
+  const [nota, setNota] = useState('')
+  const [pin, setPin] = useState('')
+  const listo = motivo && pin.trim() && (motivo !== 'Otro' || nota.trim())
+  return (
+    <div onClick={onCerrar} style={{
+      position: 'fixed', inset: 0, background: 'rgba(0,0,0,.75)', zIndex: 60,
+      display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+    }}>
+      <div onClick={(e) => e.stopPropagation()} style={{
+        background: C.card, borderTop: `2px solid ${C.rojo}`, borderRadius: '18px 18px 0 0',
+        padding: '20px 18px 28px', width: '100%', maxWidth: 520, maxHeight: '90vh', overflowY: 'auto',
+      }}>
+        <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 6 }}>
+          ⛔ No podemos preparar el PeYa #{pedido.short_code}
+        </div>
+        <div style={{
+          fontSize: 12.5, color: '#ffc9cf', background: '#2a1116', border: `1px solid ${C.rojo}55`,
+          borderRadius: 10, padding: '10px 12px', marginBottom: 14, lineHeight: 1.45,
+        }}>
+          Este pedido ya está <b>aceptado</b>: PedidosYa no deja cancelarlo desde el sistema.
+          Esto avisa a cocina que no lo arme y deja constancia. <b>Después hay que cancelarlo con soporte
+          de PedidosYa</b> (chat de ayuda para socios). No lo saqués de la cuenta en la caja: eso no lo cancela
+          y el cliente se queda esperando.
+          <div style={{ marginTop: 6, color: C.dim }}>
+            Para que no vuelva a pasar: marcá el producto en «Se acabó» apenas se termine. Así el sistema
+            rechaza solo los pedidos que lo traigan.
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+          {MOTIVOS_SIN_CUMPLIR.map((m) => (
+            <button key={m} onClick={() => setMotivo(m)} style={{
+              padding: '12px 10px', borderRadius: 10, cursor: 'pointer', fontSize: 13.5,
+              fontWeight: 600, textAlign: 'left', lineHeight: 1.25,
+              border: `1px solid ${motivo === m ? C.rojo : C.borde}`,
+              background: motivo === m ? '#2a1116' : '#141418',
+              color: motivo === m ? '#ffc9cf' : C.texto,
+            }}>{m}</button>
+          ))}
+        </div>
+        <input value={nota} onChange={(e) => setNota(e.target.value)}
+          placeholder={motivo === 'Otro' ? 'Contá qué pasó (obligatorio)' : '¿Qué producto? / detalle (opcional)'}
+          style={{
+            width: '100%', boxSizing: 'border-box', padding: '13px 14px', borderRadius: 10,
+            border: `1px solid ${C.borde}`, background: '#141418', color: C.texto,
+            fontSize: 14, marginBottom: 12,
+          }} />
+        <input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)}
+          placeholder="🔐 PIN del gerente"
+          style={{
+            width: '100%', boxSizing: 'border-box', padding: '13px 14px', borderRadius: 10,
+            border: `1px solid ${C.borde}`, background: '#141418', color: C.texto,
+            fontSize: 16, letterSpacing: 4, textAlign: 'center', marginBottom: 16,
+          }} />
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={onCerrar} style={{
+            flex: 1, padding: '15px', borderRadius: 11, border: `1px solid ${C.borde}`,
+            background: 'transparent', color: C.dim, fontSize: 15, fontWeight: 600, cursor: 'pointer',
+          }}>Volver</button>
+          <button disabled={!listo || enviando}
+            onClick={() => onConfirmar({ motivo, nota: nota.trim(), pin: pin.trim() })} style={{
+              flex: 2, padding: '15px', borderRadius: 11, border: 'none',
+              background: listo ? C.rojo : '#33333c', color: listo ? '#fff' : C.dim,
+              fontSize: 15, fontWeight: 800, cursor: listo ? 'pointer' : 'not-allowed',
+              opacity: enviando ? .6 : 1,
+            }}>{enviando ? 'Registrando…' : 'Reportar y avisar a cocina'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // Devolución: el combo volvió a la sucursal. Foto del motorista con el combo
 // OBLIGATORIA y PIN del gerente. PedidosYa no tiene un estado «devuelto» en su API:
 // esto queda como evidencia para el reclamo y para cuadrar la liquidación.
@@ -551,7 +651,7 @@ function HojaRechazo({ pedido, onCerrar, onConfirmar, enviando }) {
 
 // ── Tarjeta ──
 // El número manda. Todo lo demás está para confirmar que es el pedido correcto.
-function Tarjeta({ p, ahoraBase, onAccion, onDevolucion, ocupado }) {
+function Tarjeta({ p, ahoraBase, onAccion, onDevolucion, onSinCumplir, ocupado }) {
   const [abierto, setAbierto] = useState(false)
   const tipo = TIPO[p.tipo_orden] || TIPO.desconocido
   const est = ESTADO[p.estado] || { label: p.estado, col: C.dim }
@@ -679,6 +779,13 @@ function Tarjeta({ p, ahoraBase, onAccion, onDevolucion, ocupado }) {
 
       <ConstanciaRetiro p={p} />
       <ConstanciaDevolucion p={p} />
+      <ConstanciaSinCumplir p={p} />
+      {enCocina && !p.sin_cumplir_at && onSinCumplir && (
+        <button onClick={() => onSinCumplir(p)} style={{
+          width: '100%', padding: '10px', border: 'none', borderTop: `1px solid ${C.borde}`,
+          background: 'transparent', color: C.rojo, fontSize: 13, fontWeight: 700, cursor: 'pointer',
+        }}>⛔ No lo podemos preparar (se acabó algo)</button>
+      )}
       {puedeDevolver && (
         <button onClick={() => onDevolucion(p)} style={{
           width: '100%', padding: '10px', border: 'none', borderTop: `1px solid ${C.borde}`,
@@ -733,6 +840,7 @@ export default function PeyaInboxView({ user, onBack }) {
   // { titulo, detalle, ejecutar(pinGerente) } mientras se pide el PIN del gerente.
   const [pidePin, setPidePin] = useState(null)
   const [devolviendo, setDevolviendo] = useState(null)
+  const [sinCumplir, setSinCumplir] = useState(null)
   const [ahoraBase, setAhoraBase] = useState(Date.now())
   const [sonido, setSonido] = useState(() => localStorage.getItem('peya_sonido') !== '0')
   const idsVistos = useRef(null)
@@ -801,6 +909,22 @@ export default function PeyaInboxView({ user, onBack }) {
       setDevolviendo(null)
       await cargar()
     } catch (e) { setError(e.message || 'No se pudo registrar la devolución') }
+    finally { setOcupado(null) }
+  }
+
+  // «No lo podemos preparar»: constancia + aviso a cocina. La cancelación en sí la
+  // hace soporte de PedidosYa (la API no la permite con el pedido ya aceptado).
+  const onReportarSinCumplir = async (p, { motivo, nota, pin }) => {
+    setOcupado(p.remote_order_id); setError(''); setAviso('')
+    try {
+      const { error: e } = await db.rpc('peya_reportar_sin_cumplir', {
+        p_pin: pin, p_orden_id: p.id, p_motivo: motivo, p_nota: nota || null,
+      })
+      if (e) throw e
+      setAviso(`PeYa #${p.short_code}: cocina avisada. Ahora cancelalo con soporte de PedidosYa.`)
+      setSinCumplir(null)
+      await cargar()
+    } catch (e) { setError(e.message || 'No se pudo registrar') }
     finally { setOcupado(null) }
   }
 
@@ -1047,7 +1171,7 @@ export default function PeyaInboxView({ user, onBack }) {
             <Seccion titulo="Sin contestar"
               nota="Con la aceptación automática esto no debería aparecer. Si está acá, revisalo." />
             {sinContestar.map((p) => (
-              <Tarjeta key={p.id} p={p} ahoraBase={ahoraBase} onAccion={onAccion} onDevolucion={setDevolviendo}
+              <Tarjeta key={p.id} p={p} ahoraBase={ahoraBase} onAccion={onAccion} onDevolucion={setDevolviendo} onSinCumplir={setSinCumplir}
                        ocupado={ocupado === p.remote_order_id} />
             ))}
           </>
@@ -1058,7 +1182,7 @@ export default function PeyaInboxView({ user, onBack }) {
             <Seccion titulo="Entregá ahora"
               nota="El motorista ya marcó «en camino»: dale la bolsa. El pedido ya quedó cerrado." />
             {aEntregar.map((p) => (
-              <Tarjeta key={p.id} p={p} ahoraBase={ahoraBase} onAccion={onAccion} onDevolucion={setDevolviendo}
+              <Tarjeta key={p.id} p={p} ahoraBase={ahoraBase} onAccion={onAccion} onDevolucion={setDevolviendo} onSinCumplir={setSinCumplir}
                        ocupado={ocupado === p.remote_order_id} />
             ))}
           </>
@@ -1069,7 +1193,7 @@ export default function PeyaInboxView({ user, onBack }) {
             <Seccion titulo="En cocina / esperando al motorista"
               nota="No entregues ninguna bolsa hasta que su tarjeta se ponga verde." />
             {enCocina.map((p) => (
-              <Tarjeta key={p.id} p={p} ahoraBase={ahoraBase} onAccion={onAccion} onDevolucion={setDevolviendo}
+              <Tarjeta key={p.id} p={p} ahoraBase={ahoraBase} onAccion={onAccion} onDevolucion={setDevolviendo} onSinCumplir={setSinCumplir}
                        ocupado={ocupado === p.remote_order_id} />
             ))}
           </>
@@ -1079,7 +1203,7 @@ export default function PeyaInboxView({ user, onBack }) {
           <>
             <Seccion titulo="Cerrados hoy" />
             {cerrados.map((p) => (
-              <Tarjeta key={p.id} p={p} ahoraBase={ahoraBase} onAccion={onAccion} onDevolucion={setDevolviendo}
+              <Tarjeta key={p.id} p={p} ahoraBase={ahoraBase} onAccion={onAccion} onDevolucion={setDevolviendo} onSinCumplir={setSinCumplir}
                        ocupado={ocupado === p.remote_order_id} />
             ))}
           </>
@@ -1154,6 +1278,15 @@ export default function PeyaInboxView({ user, onBack }) {
           enviando={ocupado === devolviendo.remote_order_id}
           onCerrar={() => setDevolviendo(null)}
           onConfirmar={(d) => onDevolver(devolviendo, d)}
+        />
+      )}
+
+      {sinCumplir && (
+        <HojaSinCumplir
+          pedido={sinCumplir}
+          enviando={ocupado === sinCumplir.remote_order_id}
+          onCerrar={() => setSinCumplir(null)}
+          onConfirmar={(d) => onReportarSinCumplir(sinCumplir, d)}
         />
       )}
     </div>
