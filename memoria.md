@@ -1,5 +1,10 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 1-Dic-2026 — 📱 Teléfonos de aprobadores de reportes de motoristas
+- Se cargaron **6 de 12** en `reporte_aprobadores.telefono`: Jazmín Fuentes, Francisco Sigüenza, Cesar Rodríguez, Kevin Andrade, Rosa Pineda y Rigoberto Aguirre. Los sacamos del lector `~/wa-lector`, leído solo, y Jose confirmó cada uno.
+- **Faltan 6:** Enrique Romero, Guillermo Barrios, Xiomara Ramos, Ramses Pérez, Mauricio Bolaños y Jose. En WhatsApp solo aparecen con ID `@lid`, que no trae el número, o no aparecen. Pueden cargarlo ellos en ERP → Delivery → 🙋 Reportes de motoristas.
+- Por qué: en la base de `wa-lector` no hay tabla de contactos. El número sale solo de los autores `@c.us` o de las tarjetas de contacto (vcards). Los números no se anotan en el repo.
+
 ## 1-Dic-2026 — 🙋 Reportes de motoristas (mandados, km mal, fuera de horario) con aprobación por WhatsApp
 - **Por qué (Jose):** el motorista no tenía cómo reclamar un mandado que no le registraron o un viaje con km mal; el último mandado en `viajes_delivery` era del 12-oct (solo los registra la Torre). Ahora él lo reporta y su jefe lo aprueba; recién ahí suma al bono.
 - **Quién aprueba (Jose):** gerente de la sucursal del motorista (CM001: jefe_casa_matriz; **Cafetalón M001: Jazmín**, vía tabla `motorista_jefes`), o a quien el motorista se lo mande: Jazmín, Francisco, Cesar o Jose (`reporte_aprobadores.siempre_visible`), p. ej. quien pidió el mandado. admin/ejecutivo/superadmin pueden resolver cualquiera. Nunca el propio motorista.
