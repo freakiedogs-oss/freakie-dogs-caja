@@ -20,6 +20,39 @@ const TIPOS = [
 const hoySV = () => new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10)
 const diasAtras = (n) => new Date(Date.now() - 6 * 3600e3 - n * 86400e3).toISOString().slice(0, 10)
 
+// Los motoristas no vuelven a meter el PIN por días (la app no revisa si la
+// sesión de 12 h venció). Los reportes sí la exigen: si venció, se pide el PIN
+// una vez acá mismo y se renueva sin sacarlo de la app.
+export const esSesionVencida = (e) => /sesi[oó]n venci/i.test(e?.message || '')
+
+function PinSesion({ yo, onRenovada }) {
+  const [pin, setPin] = useState('')
+  const [err, setErr] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const entrar = async () => {
+    if (pin.length < 4 || ocupado) return
+    setOcupado(true); setErr('')
+    const { data, error } = await db.rpc('driver_login', { p_pin: pin, p_user_agent: navigator.userAgent })
+    setOcupado(false); setPin('')
+    if (error) { setErr(error.message); return }
+    if (!data || data.id !== yo.id) { setErr('PIN incorrecto'); return }
+    onRenovada(data)
+  }
+  return (
+    <div style={S.card}>
+      <div style={{ fontWeight: 800, fontSize: 15 }}>🔒 Confirmá tu PIN</div>
+      <p style={{ fontSize: 13, color: '#aaa', margin: '6px 0 10px' }}>Para hacer reportes necesitamos confirmar que sos vos. Es solo esta vez.</p>
+      <input type="password" inputMode="numeric" autoFocus value={pin} placeholder="PIN"
+        onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={e => e.key === 'Enter' && entrar()}
+        style={{ ...S.inp, fontSize: 22, textAlign: 'center', letterSpacing: 6 }} />
+      {err && <div style={{ ...S.err, marginTop: 8 }}>⚠️ {err}</div>}
+      <button onClick={entrar} disabled={pin.length < 4 || ocupado} style={{ ...S.btnMain, marginTop: 10, opacity: pin.length >= 4 && !ocupado ? 1 : 0.5 }}>
+        {ocupado ? 'Verificando…' : 'Confirmar'}
+      </button>
+    </div>
+  )
+}
+
 export function linkAprobar(r) {
   return `${location.origin}/driver?aprobar=${r.link_token}`
 }
@@ -42,14 +75,17 @@ export function linkWhatsApp(r, yoNombre) {
   return `https://wa.me/${tel}?text=${encodeURIComponent(txt)}`
 }
 
-export default function ReportesDriver({ yo, token, viajeInicial, limpiarInicial }) {
+export default function ReportesDriver({ yo, token, onSesion, viajeInicial, limpiarInicial }) {
+  const [vencida, setVencida] = useState(!token)
   const [lista, setLista] = useState(null)
   const [nuevo, setNuevo] = useState(!!viajeInicial)
   const [enviado, setEnviado] = useState(null)
   const [err, setErr] = useState('')
 
   const cargar = useCallback(async () => {
+    if (!token) { setVencida(true); return }
     const { data, error } = await db.rpc('motorista_mis_reportes', { p_token: token })
+    if (esSesionVencida(error)) { setVencida(true); return }
     if (error) { setErr(error.message); setLista([]); return }
     setLista(data || [])
   }, [token])
@@ -58,8 +94,13 @@ export default function ReportesDriver({ yo, token, viajeInicial, limpiarInicial
   const anular = async (r) => {
     if (!window.confirm('¿Anular este reporte?')) return
     const { error } = await db.rpc('motorista_reporte_anular', { p_token: token, p_id: r.id })
+    if (esSesionVencida(error)) { setVencida(true); return }
     if (error) { setErr(error.message); return }
     cargar()
+  }
+
+  if (vencida) {
+    return <PinSesion yo={yo} onRenovada={(data) => { onSesion(data); setVencida(false); setErr('') }} />
   }
 
   if (enviado) {
@@ -78,7 +119,7 @@ export default function ReportesDriver({ yo, token, viajeInicial, limpiarInicial
   }
 
   if (nuevo) {
-    return <NuevoReporte token={token} viajeInicial={viajeInicial}
+    return <NuevoReporte token={token} viajeInicial={viajeInicial} onVencida={() => setVencida(true)}
       onCancel={() => { setNuevo(false); limpiarInicial?.() }}
       onCreado={(r) => { setNuevo(false); limpiarInicial?.(); setEnviado(r) }} />
   }
@@ -130,7 +171,7 @@ export default function ReportesDriver({ yo, token, viajeInicial, limpiarInicial
   )
 }
 
-function NuevoReporte({ token, viajeInicial, onCancel, onCreado }) {
+function NuevoReporte({ token, viajeInicial, onVencida, onCancel, onCreado }) {
   const [op, setOp] = useState(null)
   const [tipo, setTipo] = useState(viajeInicial?.tipo || null)
   const [viaje, setViaje] = useState(viajeInicial?.id || '')
@@ -144,12 +185,13 @@ function NuevoReporte({ token, viajeInicial, onCancel, onCreado }) {
 
   useEffect(() => {
     db.rpc('motorista_reporte_opciones', { p_token: token }).then(({ data, error }) => {
+      if (esSesionVencida(error)) { onVencida(); return }
       if (error) { setErr(error.message); return }
       setOp(data)
       const jefe = (data?.aprobadores || []).find(a => a.es_jefe)
       if (jefe) setAprob(a => a || jefe.id)
     })
-  }, [token])
+  }, [token]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const necesitaViaje = tipo === 'km' || tipo === 'fuera_horario'
   const entregas = (op?.viajes || []).filter(v => v.tipo === 'entrega' && (tipo !== 'fuera_horario' || !v.fuera_horario))
@@ -164,6 +206,7 @@ function NuevoReporte({ token, viajeInicial, onCancel, onCreado }) {
     if (tipo === 'viaje_faltante') p.numero_orden = orden.trim()
     const { data, error } = await db.rpc('motorista_reporte_crear', { p_token: token, p })
     setOcupado(false)
+    if (esSesionVencida(error)) { onVencida(); return }
     if (error) { setErr(error.message); return }
     onCreado(data)
   }

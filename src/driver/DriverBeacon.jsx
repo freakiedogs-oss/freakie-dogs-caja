@@ -157,6 +157,19 @@ export default function DriverBeacon() {
 
   const pendientesCobro = cobros.filter(o => !o.cobrado).length
 
+  // Sesión renovada desde Reportes (PIN). NO se cambia `yo` en memoria: de él
+  // cuelgan el GPS y la disponibilidad, y no queremos reiniciarlos en plena ruta.
+  // El token nuevo va en su propio estado y en el almacenamiento (para la próxima vez).
+  const [tokenRep, setTokenRep] = useState(null)
+  const guardarSesion = (data) => {
+    setTokenRep(data.session_token || null)
+    try { localStorage.setItem(KEY, JSON.stringify({ ...yo, session_token: data.session_token })) } catch { /* noop */ }
+    if (data.session_token) {
+      try { localStorage.setItem(TOKEN_KEY, data.session_token) } catch { /* noop */ }
+      setCookie(COOKIE_NAME, data.session_token)
+    }
+  }
+
   useEffect(() => {
     if (!yo) return
     cargarPedidos()
@@ -312,7 +325,7 @@ export default function DriverBeacon() {
         {tab === 'pedidos'   && <Pedidos yo={yo} pedidos={pedidos} recargar={cargarPedidos} beacon={beacon} dispo={dispo} />}
         {tab === 'cobros'    && <Cobros cobros={cobros} />}
         {tab === 'historial' && <Historial yo={yo} onReportar={(v, tipo) => { setReportarViaje({ id: v.id, tipo }); setTab('reportes') }} />}
-        {tab === 'reportes'  && <ReportesDriver yo={yo} token={tokenSesion(yo)} viajeInicial={reportarViaje} limpiarInicial={() => setReportarViaje(null)} />}
+        {tab === 'reportes'  && <ReportesDriver yo={yo} token={tokenRep || tokenSesion(yo)} onSesion={guardarSesion} viajeInicial={reportarViaje} limpiarInicial={() => setReportarViaje(null)} />}
         {tab === 'metricas'  && <Metricas  yo={yo} />}
       </main>
 
