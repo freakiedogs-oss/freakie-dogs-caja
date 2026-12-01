@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { db } from '../../supabase';
+import { abrirSesionFinanzas, ROLES_SESION_FINANZAS } from '../../supabaseFinanzas';
 import { APP_VERSION } from '../../config';
 
 // Dominios oficiales de producción. Si el host NO está aquí y no es localhost,
@@ -188,6 +189,10 @@ export default function LoginScreen({ onLogin }) {
         return;
       }
       if (data) {
+        // Quien ve finanzas o RRHH abre de una vez su sesión con el PIN que
+        // acaba de poner, para que esas pantallas no se lo pidan otra vez.
+        // No bloquea ni afecta el ingreso si falla.
+        if (ROLES_SESION_FINANZAS.includes(data.rol)) abrirSesionFinanzas(np).catch(() => {});
         onLogin(data);
         return;
       }

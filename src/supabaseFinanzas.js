@@ -62,6 +62,14 @@ export const limpiarTorreToken = () => {
 // desde UN solo lugar en vez de repetir el prompt en cada pantalla.
 export const EVENTO_SESION_REQUERIDA = 'freakie:sesion-finanzas-requerida'
 
+// Lo emite el modal al abrir la sesión. `App` lo escucha y vuelve a montar la
+// pantalla actual para que rehaga sus consultas, SIN recargar la página: el
+// usuario del ERP vive en memoria y una recarga lo mandaba al login.
+export const EVENTO_SESION_ABIERTA = 'freakie:sesion-finanzas-abierta'
+
+// Roles a los que `erp_admin_sesion` les abre sesión.
+export const ROLES_SESION_FINANZAS = ['admin', 'superadmin', 'ejecutivo', 'rrhh', 'eventos']
+
 // Adjunta el token a cada request sin fijarlo al crear el cliente: así toma
 // la sesión nueva apenas se abre, sin recargar la página.
 const fetchConSesion = async (input, init = {}) => {
