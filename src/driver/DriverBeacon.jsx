@@ -1,6 +1,6 @@
 // ────────────────────────────────────────────────────────────────────
 // Freakie Motorista — PWA del driver (Fase 5).
-// Tabs: 📦 Pedidos (recoger/entregar) · 🧾 Historial · 📊 Métricas.
+// Tabs: 📦 Pedidos (recoger/entregar) · 💵 Cobros · 🧾 Historial · 🙋 Reportes · 📊 Métricas.
 // GPS: hay un botón grande "🟢 Compartir mi GPS" que el driver enciende
 // al inicio del turno y apaga al final. Comparte ubicación constante
 // (haya o no pedidos), sin notificaciones molestas mientras maneja.
@@ -12,6 +12,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { db } from '../supabase'
 import UpdateGate from '../components/layout/UpdateGate'
+import ReportesDriver from './reportes/ReportesDriver'
 
 const KEY = 'freakie_driver_v1'
 const TOKEN_KEY = 'freakie_driver_token'
@@ -117,6 +118,7 @@ export default function DriverBeacon() {
   const [tab, setTab] = useState('pedidos')
   const [pedidos, setPedidos] = useState([])
   const [cobros, setCobros] = useState([])   // entregas por cuadrar (día + pendientes)
+  const [reportarViaje, setReportarViaje] = useState(null)   // viaje del Historial que se va a reportar
   const beacon = useBeacon(yo)
   const dispo = useDisponible(yo)
   const audioCtxRef = useRef(null)
@@ -309,15 +311,16 @@ export default function DriverBeacon() {
       <main style={S.main}>
         {tab === 'pedidos'   && <Pedidos yo={yo} pedidos={pedidos} recargar={cargarPedidos} beacon={beacon} dispo={dispo} />}
         {tab === 'cobros'    && <Cobros cobros={cobros} />}
-        {tab === 'historial' && <Historial yo={yo} />}
+        {tab === 'historial' && <Historial yo={yo} onReportar={(v, tipo) => { setReportarViaje({ id: v.id, tipo }); setTab('reportes') }} />}
+        {tab === 'reportes'  && <ReportesDriver yo={yo} token={tokenSesion(yo)} viajeInicial={reportarViaje} limpiarInicial={() => setReportarViaje(null)} />}
         {tab === 'metricas'  && <Metricas  yo={yo} />}
       </main>
 
       <nav style={S.nav}>
-        {[['pedidos','📦','Pedidos'],['cobros','💵','Cobros'],['historial','🧾','Historial'],['metricas','📊','Métricas']].map(([k, ic, et]) => {
+        {[['pedidos','📦','Pedidos'],['cobros','💵','Cobros'],['historial','🧾','Historial'],['reportes','🙋','Reportes'],['metricas','📊','Métricas']].map(([k, ic, et]) => {
           const n = k === 'pedidos' ? pedidos.length : k === 'cobros' ? pendientesCobro : 0;
           return (
-            <button key={k} onClick={() => setTab(k)} style={{ ...S.navBtn, color: tab === k ? '#E63946' : '#888' }}>
+            <button key={k} onClick={() => { setReportarViaje(null); setTab(k) }} style={{ ...S.navBtn, color: tab === k ? '#E63946' : '#888' }}>
               <div style={{ fontSize: 20, position: 'relative' }}>
                 {ic}
                 {n > 0 && <span style={S.badge}>{n}</span>}
@@ -1436,7 +1439,15 @@ function Cobros({ cobros }) {
 }
 
 // ── 🧾 Historial ────────────────────────────────────────────────────
-function Historial({ yo }) {
+// Token de sesión del motorista (lo guarda el login; respaldo en storage/cookie)
+function tokenSesion(yo) {
+  try { return yo?.session_token || localStorage.getItem(TOKEN_KEY) || getCookie(COOKIE_NAME) } catch { return yo?.session_token || getCookie(COOKIE_NAME) }
+}
+
+// Se puede reportar un viaje hasta 3 días después (lo valida también el servidor)
+const reportable = (fecha) => fecha >= new Date(Date.now() - 6 * 3600e3 - 3 * 86400e3).toISOString().slice(0, 10)
+
+function Historial({ yo, onReportar }) {
   const [viajes, setViajes] = useState(null)
   const [ruta, setRuta] = useState(null)   // viaje cuya ruta se está mostrando
   useEffect(() => { db.rpc('mis_viajes_driver', { p_empleado_id: yo.id }).then(({ data }) => setViajes(data || [])) }, [yo])
@@ -1466,6 +1477,14 @@ function Historial({ yo }) {
                    style={{ fontSize: 11, color: '#33ccff', textDecoration: 'none' }}>🧭 Waze</a>
                 <button onClick={() => setRuta(v)}
                    style={{ fontSize: 11, color: '#a78bfa', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>🗺️ Ver ruta</button>
+              </div>
+            )}
+            {v.tipo === 'entrega' && reportable(v.fecha) && (
+              <div style={{ display: 'flex', gap: 12, marginTop: 4 }}>
+                <button onClick={() => onReportar(v, 'km')}
+                   style={{ fontSize: 11, color: '#fbbf24', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>📏 Km mal</button>
+                {!v.fuera_horario && <button onClick={() => onReportar(v, 'fuera_horario')}
+                   style={{ fontSize: 11, color: '#fbbf24', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>🌙 Fue fuera de horario</button>}
               </div>
             )}
           </div>
