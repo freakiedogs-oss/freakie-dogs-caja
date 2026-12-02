@@ -2563,7 +2563,7 @@ function Checkout({ items, total, onClose, onEnviado,
       }))
     } catch (err) {
       console.error('Error enviando pedido:', err)
-      setError(/regalo/i.test(err?.message || '') ? err.message : 'No se pudo enviar el pedido. Intentá otra vez o llamanos.')
+      setError(/regalo|está cerrado/i.test(err?.message || '') ? err.message : 'No se pudo enviar el pedido. Intentá otra vez o llamanos.')
     } finally {
       setEnviando(false)
     }
@@ -2729,7 +2729,12 @@ function Checkout({ items, total, onClose, onEnviado,
                     {origenUbic === 'mapa' && <div className="mp-geo-nota">Punto marcado por vos en el mapa</div>}
                   </div>
                 )}
-                {geoEstado === 'ok' && ruteo && !ruteo.en_cobertura && (
+                {geoEstado === 'ok' && ruteo && !ruteo.en_cobertura && ruteo.zona_cerrada && (
+                  <div className="mp-geo-warn">
+                    🚫 Hoy el domicilio de <b>{ruteo.zona_cerrada}</b> está cerrado y no podemos llevar a tu zona. Podés pedir para recoger en otra tienda.
+                  </div>
+                )}
+                {geoEstado === 'ok' && ruteo && !ruteo.en_cobertura && !ruteo.zona_cerrada && (
                   <div className="mp-geo-warn">
                     ⚠️ Estás fuera de nuestra cobertura de reparto. Podés seguir con el pedido y te confirmamos por WhatsApp.
                   </div>
