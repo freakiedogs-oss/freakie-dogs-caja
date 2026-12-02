@@ -1,5 +1,13 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 2-Dic-2026 — 🚫 Zona de sucursal con domicilio cerrado no recibe pedidos
+- Antes: si Cafetalón tenía `tiene_delivery=false`, los pedidos de Santa Tecla caían «fuera de cobertura» y entraban igual (sin sucursal, la torre los veía).
+- Ahora (migración `zona_cerrada_bloquea_pedidos`): `_zona_cerrada(lat,lng)` = sucursal activa con domicilio apagado cuyo polígono contiene el punto y ninguna sucursal abierta lo cubre. `sucursal_mas_cercana` devuelve `zona_cerrada` (nombre) y `crear_pedido_delivery` rechaza el pedido a domicilio («Hoy el domicilio de X está cerrado…»), salvo programados. Aplica a cualquier sucursal, se levanta sola al volver a prender su domicilio.
+- Menú (`MenuPublico.jsx`): aviso 🚫 en vez de «fuera de cobertura… te confirmamos por WhatsApp», y el error del servidor se muestra tal cual.
+
+## 2-Dic-2026 — 🔒 Cajas bloqueadas: «Demasiados intentos fallidos»
+- El bloqueo de `erp_login` / `erp_buscar_por_pin` / `erp_admin_sesion` / `driver_login` cuenta los PIN equivocados de TODAS las sucursales juntas (`login_intentos` no guarda dispositivo). Con 25 en 10 min se bloqueaban todas las cajas. Se limpiaron los fallos y el umbral subió a 60 (migración `login_bloqueo_umbral_60`). Pendiente ideal: contar por dispositivo.
+
 <<<<<<< Updated upstream
 ## 1-Dic-2026 — 📱 Teléfonos de aprobadores de reportes de motoristas
 - Se cargaron **6 de 12** en `reporte_aprobadores.telefono`: Jazmín Fuentes, Francisco Sigüenza, Cesar Rodríguez, Kevin Andrade, Rosa Pineda y Rigoberto Aguirre. Los sacamos del lector `~/wa-lector`, leído solo, y Jose confirmó cada uno.
