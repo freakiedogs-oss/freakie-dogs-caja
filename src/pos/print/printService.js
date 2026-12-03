@@ -446,7 +446,9 @@ export function buildCorte(c, cols = 48) {
   t.align('center').bold(true).ln(`CORTE ${c.tipo === 'Z' ? 'Z (CIERRE)' : 'X (LECTURA)'}`).bold(false);
   t.ln(`Cajero: ${c.cajero || '-'}`);
   if (c.abierto_at) t.ln(`Apertura: ${horaSV(c.abierto_at)}`);
+  if (c.reimpresion) t.ln(`Dia: ${c.fecha || '-'}`);
   t.ln(`Impreso: ${horaSV()}`);
+  if (c.reimpresion) t.align('center').bold(true).ln('*** REIMPRESION ***').bold(false);
   t.align('left').hr();
   t.row('Fondo apertura', money(c.fondo));
   t.hr().bold(true).ln('VENTAS POR METODO').bold(false);
@@ -546,6 +548,7 @@ function corteHTML(c) {
     ...(c.storeName ? [{ center: 1, text: c.storeName }] : []),
     { center: 1, bold: 1, text: `CORTE ${c.tipo === 'Z' ? 'Z (CIERRE)' : 'X (LECTURA)'}` },
     { text: `Cajero: ${c.cajero || '-'}` },
+    ...(c.reimpresion ? [{ text: `Dia: ${c.fecha || '-'}` }, { center: 1, bold: 1, text: '*** REIMPRESION ***' }] : []),
     { hr: 1 },
     { row: 1, left: 'Fondo', right: money(c.fondo) },
     { row: 1, left: 'Efectivo', right: money(c.efectivo) },

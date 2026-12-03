@@ -1,5 +1,10 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 3-Dic-2026 — 🖨️ Reimprimir cierres X/Z (gerente, admin, ejecutivo, superadmin)
+- En Cierre de Caja (POS y ERP → Corte X/Z) hay un botón «🖨️ Reimprimir cierre» en el header, solo para esos roles (`ROLES_REIMPRIMIR` en `src/pos/ReimprimirCierres.jsx`). Lista los cortes cerrados de esa sucursal/caja de los últimos 10 días.
+- El ticket se rearma desde la BD: ventas con `pos_corte*` sobre el mismo rango (X: abierto→cerrado del turno; Z: día completo hasta el cierre) y conteo/depósito/egresos tal como quedaron en `pos_turnos`. Sale con «*** REIMPRESION ***» y el día. Dos pasos (elegir → Imprimir) para no perder el gesto que necesita rawbt.
+- Si después del cierre se anuló o movió una venta, la reimpresión muestra las ventas de hoy, no las del momento del cierre.
+
 ## 2-Dic-2026 — 🚫 Zona de sucursal con domicilio cerrado no recibe pedidos
 - Antes: si Cafetalón tenía `tiene_delivery=false`, los pedidos de Santa Tecla caían «fuera de cobertura» y entraban igual (sin sucursal, la torre los veía).
 - Ahora (migración `zona_cerrada_bloquea_pedidos`): `_zona_cerrada(lat,lng)` = sucursal activa con domicilio apagado cuyo polígono contiene el punto y ninguna sucursal abierta lo cubre. `sucursal_mas_cercana` devuelve `zona_cerrada` (nombre) y `crear_pedido_delivery` rechaza el pedido a domicilio («Hoy el domicilio de X está cerrado…»), salvo programados. Aplica a cualquier sucursal, se levanta sola al volver a prender su domicilio.

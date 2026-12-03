@@ -7,6 +7,7 @@ import Icon from './Icon'
 import { useToast } from '../hooks/useToast'
 import { printCorte, getImpresoras } from './print/printService'
 import { confirmAsync } from './confirmDialog'
+import ReimprimirCierres, { puedeReimprimir } from './ReimprimirCierres'
 
 const MOTIVOS_EMPLEADO = ['Adelanto de Salario', 'Pago de Salario', 'Pago Propina']
 // Cuadre de tarjeta del Z contra el cierre del datáfono n1co (mismos motivos que CierreForm).
@@ -240,6 +241,7 @@ export default function CierreTurno({ user, onBack, ownTurnoOnly = true }) {
   const [tab, setTab]           = useState(() => (horaSV() >= HORA_FORZAR_Z ? 'z' : 'x'))
   const [fondoInput, setFondoInput] = useState('200')
   const [saving, setSaving]     = useState(false)
+  const [showReimp, setShowReimp] = useState(false) // reimprimir cortes cerrados (gerente/admin/ejecutivo)
 
   // ── Día al que pertenece el turno abierto ──
   // NO es siempre "hoy": si la caja se quedó abierta y pasó la medianoche, el turno
@@ -711,8 +713,10 @@ export default function CierreTurno({ user, onBack, ownTurnoOnly = true }) {
       <span className="pos-header-brand" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="cash" size={17} /> Cierre de Caja</span>
       <span className="pos-header-store">{storeName}</span>
       <span className="pos-header-sep" />
+      {puedeReimprimir(user) && <button className="pos-header-btn" onClick={() => setShowReimp(true)}>🖨️ Reimprimir cierre</button>}
       <span className="pos-header-user">{user.nombre?.split(' ')[0]}</span>
       <button className="pos-header-btn danger" onClick={onBack}>Salir</button>
+      {showReimp && <ReimprimirCierres storeCode={storeCode} storeName={storeName} caja={caja} onClose={() => setShowReimp(false)} />}
     </header>
   )
 
