@@ -13,7 +13,6 @@
 ## 2-Dic-2026 — 🔒 Cajas bloqueadas: «Demasiados intentos fallidos»
 - El bloqueo de `erp_login` / `erp_buscar_por_pin` / `erp_admin_sesion` / `driver_login` cuenta los PIN equivocados de TODAS las sucursales juntas (`login_intentos` no guarda dispositivo). Con 25 en 10 min se bloqueaban todas las cajas. Se limpiaron los fallos y el umbral subió a 60 (migración `login_bloqueo_umbral_60`). Pendiente ideal: contar por dispositivo.
 
-<<<<<<< Updated upstream
 ## 1-Dic-2026 — 📱 Teléfonos de aprobadores de reportes de motoristas
 - Se cargaron **6 de 12** en `reporte_aprobadores.telefono`: Jazmín Fuentes, Francisco Sigüenza, Cesar Rodríguez, Kevin Andrade, Rosa Pineda y Rigoberto Aguirre. Los sacamos del lector `~/wa-lector`, leído solo, y Jose confirmó cada uno.
 - **Faltan 6:** Enrique Romero, Guillermo Barrios, Xiomara Ramos, Ramses Pérez, Mauricio Bolaños y Jose. En WhatsApp solo aparecen con ID `@lid`, que no trae el número, o no aparecen. Pueden cargarlo ellos en ERP → Delivery → 🙋 Reportes de motoristas.
@@ -39,7 +38,6 @@
 - **Backfill (1-dic):** con `"mensajes": 4000` en el chat (override por chat de `mensajesPorChat`, ya retirado) WhatsApp entregó historial y fotos hasta el **31-ago** (no más atrás; del 25 al 30-ago no hay). Total acumulado: 963 fotos → **170 pagos aplicados = $186,465.97 sobre 224 facturas** (sep 65/$89,195 · oct 70/$52,545 · nov 35/$44,725; 0 sobrepagadas, 0 repetidos), 126 a revisar ($140,639), 71 sin CCF ($33,603), 82 repetidas, 514 no son comprobante. En «revisar» hay fechas con el año mal leído por el OCR (p. ej. 0208, 2913): solo afecta a los no aplicados.
 - **Recepciones — prueba de factibilidad (sin construir):** de las fotos de nov que no son comprobante, 58 son facturas con número de control legible; 69 de 71 números leídos existen en `compras_dte` (match por los últimos 15 dígitos, el OCR confunde letras del segmento medio) → 56 con recepción, 13 sin recepción. El cruce se puede montar sobre `compras_dte.recepcion_id` / `v_cruce_compras` sin tocar inventario.
 - **Pendiente:** Jose quiere además cruzar las **fotos de recepción de producto** del grupo contra lo recibido en el ERP (qué está reportado en cada lado) — sin construir. La vía iPhone sigue rota, sin diagnosticar.
-=======
 ## 1-Dic-2026 — 🔧 Torre: «Regresar a En ruta» + contador «Entregados hoy»
 - `torre_mover_etapa` (entregada → en_camino) fallaba por FK `delivery_clientes.viaje_id`: borraba el viaje antes de soltar la referencia. Ahora primero pone `viaje_id = NULL` y luego borra el viaje (migración `torre_mover_etapa_fk_viaje`). Probado con rollback.
 - `torre_entregados_hoy` tenía `LIMIT 60` → el contador se quedaba en 60. Tope ahora 1000.
@@ -55,7 +53,6 @@
 - **Fix (migración `v_delivery_dia_sin_filtro_tiene_delivery`):** la vista ya no usa `tiene_delivery`; excluye solo CM001/EVT001. Noviembre volvió: $30,630 · 1,860 pedidos.
 - **Top productos (migración `fn_delivery_productos_top_con_pos`):** solo leía `quanto_ordenes` (vacío desde que se usa el POS propio); ahora suma también `pos_cuenta_items` de cuentas delivery cobradas.
 - Regla: nunca usar `tiene_delivery` para reportes históricos.
->>>>>>> Stashed changes
 
 ## 30-Nov-2026 — 🎟️ Cupones de regalo (gerentes / RRHH / dirección)
 - **Por qué:** los cupones se daban por WhatsApp y en caja solo enseñaban la captura → no había forma de saber si ya se habían usado en otra sucursal, ni quién los daba ni por qué.
@@ -789,7 +786,6 @@ Jose pidió poder imprimir las tablas de inventario y que el papel sirva: letra 
 - **`EtiquetadoApp`:** red de seguridad; si un producto llega sin días, imprime a 15 días en vez de 0.
 
 **Pendiente:** el peso objetivo del jalapeño (3.162 g) y del pepinillo rebanado (1.5 g) parece mal escrito, en lb o kg en vez de gramos.
-=======
 
 ## 9-Oct-2026 — Conteo nocturno: botón «Sí hubo y ya lo ingresé» en el doble check de Hifumi
 
