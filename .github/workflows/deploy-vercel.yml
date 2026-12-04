@@ -1,12 +1,20 @@
 name: Deploy a Vercel
 
-# Publica el ERP en Vercel desde GitHub Actions con un token del equipo, para
-# que el deploy no dependa de quién hizo el commit.
-# Por ahora solo se lanza a mano (Actions → Deploy a Vercel → Run workflow).
-# El deploy automático de Vercel por Git sigue activo; cuando este flujo quede
-# validado se cambia el disparador a `push` y se apaga el de Vercel.
+# Publica los dos proyectos de Vercel de este repo (el ERP y el delivery
+# público) desde GitHub Actions, con un token del equipo. Así el deploy no
+# depende de quién hizo el commit ni de que el repo sea público.
+#
+#   push a main   → producción
+#   pull request  → vista previa (el enlace queda comentado en el PR)
+#   a mano        → Actions → Deploy a Vercel → Run workflow
+#
+# El deploy por Git de Vercel está apagado en vercel.json (`git.deploymentEnabled`).
 
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       entorno:
@@ -15,17 +23,35 @@ on:
         options: [preview, production]
         default: preview
 
+permissions:
+  contents: read
+  pull-requests: write
+
 concurrency:
-  group: deploy-vercel-${{ inputs.entorno }}
-  cancel-in-progress: false
+  group: deploy-vercel-${{ github.event.pull_request.number || github.ref }}-${{ inputs.entorno || 'auto' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   deploy:
+    # Los PR desde forks no reciben secrets: no se publican.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - proyecto: freakie-dogs-caja
+            project_id: prj_rQOrb0XkNJvAbtvbkDaHrtwrV3gi
+            node: 22
+          - proyecto: freakiedelivery
+            project_id: prj_EBUp5BLrqa6W1F9AnxNDQVefp1A3
+            node: 24
+    name: ${{ matrix.proyecto }}
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_PROJECT_ID: ${{ matrix.project_id }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      ENTORNO: ${{ (github.event_name == 'push' || inputs.entorno == 'production') && 'production' || 'preview' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,19 +59,39 @@ jobs:
       - name: Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: npm
 
       - name: Vercel CLI
         run: npm install --global vercel@65.14.0
 
       - name: Traer configuración del proyecto
-        run: vercel pull --yes --environment=${{ inputs.entorno }} --token="$VERCEL_TOKEN"
+        run: vercel pull --yes --environment="$ENTORNO" --token="$VERCEL_TOKEN"
 
       - name: Build
-        run: vercel build ${{ inputs.entorno == 'production' && '--prod' || '' }} --token="$VERCEL_TOKEN"
+        run: |
+          if [ "$ENTORNO" = production ]; then vercel build --prod --token="$VERCEL_TOKEN"
+          else vercel build --token="$VERCEL_TOKEN"; fi
 
       - name: Deploy
+        id: deploy
         run: |
-          url=$(vercel deploy --prebuilt ${{ inputs.entorno == 'production' && '--prod' || '' }} --token="$VERCEL_TOKEN")
-          echo "Publicado en: $url" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$ENTORNO" = production ]; then url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          else url=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN"); fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "**${{ matrix.proyecto }}** ($ENTORNO): $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comentar la vista previa en el PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          marca="<!-- vista-previa:${{ matrix.proyecto }} -->"
+          cuerpo="$marca
+          Vista previa de **${{ matrix.proyecto }}**: $URL
+          Commit ${GITHUB_SHA::7} · se actualiza con cada push al PR."
+          id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate --jq ".[] | select(.body | startswith(\"$marca\")) | .id" | head -1)
+          if [ -n "$id" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$cuerpo" > /dev/null
+          else gh api -X POST "repos/${{ github.repository }}/issues/$PR/comments" -f body="$cuerpo" > /dev/null; fi
