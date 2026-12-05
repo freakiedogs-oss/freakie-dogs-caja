@@ -269,6 +269,8 @@ export const NAV_SECTIONS = [
       { key: 'marketing', label: 'Analytics Redes', icon: '📱', roles: ['ejecutivo', 'marketing', 'admin'] },
       { key: 'media', label: 'Media', icon: '🖼️', roles: ['ejecutivo', 'marketing', 'admin'] },
       { key: 'freakie-flow', label: 'Freakie Flow', icon: '📅', roles: ['ejecutivo', 'marketing', 'admin'] },
+      // 🧪 Prototipo del juego de la rifa (5-dic-2026): solo Cesar
+      { key: 'lab-freakie-city', label: '🧪 Juego rifa (prueba)', icon: '🎮', roles: ['ejecutivo'], users: ['0a0ad760-38af-43a3-abc0-add9b4c53258'] },
     ],
   },
   {

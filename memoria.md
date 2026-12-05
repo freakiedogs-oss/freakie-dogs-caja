@@ -1,5 +1,11 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 5-Dic-2026 — 🎮 Prototipo «Freakie City» (juego de la rifa PS5 + pantalla)
+- `src/tracking/juegos/FreakieCity.jsx`: corredor canvas estilo ciudad neón (misma interfaz que Carreritas: `onGameOver`, `onScore`). Doble salto, monedas ×estrellas, 5 estrellas de búsqueda (200/500/900/1400/2000 pts), chef en scooter que se acerca con cada choque → «¡TE ATRAPARON!». Boleto cada `ptsBoleto`.
+- `JuegoRifaLab.jsx` (nav Marketing → «🧪 Juego rifa (prueba)», `users` = solo Cesar): selección de personaje, resultados, ranking y panel para calibrar pts/boleto y tope diario. Partidas solo en localStorage; NO guarda boletos en BD.
+- Gráficos: sprites hechos con Higgsfield (personajes 3 poses, chef 2 poses, cono/basurero/hidrante/carro/moneda, fondo día y noche) en `public/juegos/freakie-city/*.webp` (~330 KB total). Si no cargan, dibuja la versión a mano.
+- Todavía NO está en `JUEGOS` (pantalla de espera de clientes) ni en la web.
+
 ## 3-Dic-2026 — 🖨️ Reimprimir cierres X/Z (gerente, admin, ejecutivo, superadmin)
 - En Cierre de Caja (POS y ERP → Corte X/Z) hay un botón «🖨️ Reimprimir cierre» en el header, solo para esos roles (`ROLES_REIMPRIMIR` en `src/pos/ReimprimirCierres.jsx`). Lista los cortes cerrados de esa sucursal/caja de los últimos 10 días.
 - El ticket se rearma desde la BD: ventas con `pos_corte*` sobre el mismo rango (X: abierto→cerrado del turno; Z: día completo hasta el cierre) y conteo/depósito/egresos tal como quedaron en `pos_turnos`. Sale con «*** REIMPRESION ***» y el día. Dos pasos (elegir → Imprimir) para no perder el gesto que necesita rawbt.
