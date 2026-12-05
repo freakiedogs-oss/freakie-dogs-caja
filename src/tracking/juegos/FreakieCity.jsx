@@ -26,8 +26,8 @@ const BW = 360            // ancho lógico: todo se dibuja en estas unidades
 const GRAV = 0.62
 const SALTO = -11.8
 const SALTO2 = -10.4
-const V0 = 5.4
-const VMAX = 12.5
+const V0 = 6.0
+const VMAX = 14
 
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
 const mezcla = (a, b, k) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',')})` }
@@ -36,10 +36,11 @@ const fmt = (n) => String(Math.floor(n)).padStart(4, '0').replace(/\B(?=(\d{3})+
 // Sprites generados con Higgsfield (5-dic-2026), recortados y comprimidos a webp
 // en public/juegos/freakie-city/. Si alguno no carga, se dibuja la versión a mano.
 const ASSETS = ['fondo_dia', 'fondo_noche', 'chef_1', 'chef_2', 'cono', 'basurero', 'hidrante', 'carro', 'moneda',
+  'gaviota_1', 'gaviota_2', 'dron_1', 'dron_2',
   ...['hotdog', 'burger', 'papas'].flatMap(p => [p + '_run1', p + '_run2', p + '_jump'])]
 export const assetUrl = (n, base = '/juegos/freakie-city/') => `${base}${n}.webp`
 
-export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, sonido = true, onGameOver, onScore, assetsBase = '/juegos/freakie-city/' }) {
+export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, sonido = true, onGameOver, onScore, assetsBase = '/juegos/freakie-city/', piloto = false }) {
   const cv = useRef(null)
 
   useEffect(() => {
@@ -121,7 +122,18 @@ export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, so
       { t: 'hidrante', w: 22, h: 32, p: 0.18 },
       { t: 'carro', w: 96, h: 40, p: 0.24 },
     ]
+    // Obstáculos en el aire (6-dic-2026): gaviota alta (no saltés) y dron bajo (saltalo justo)
+    const nuevoAereo = () => {
+      const gav = Math.random() < 0.55
+      const n = gav ? 'gaviota_1' : 'dron_1'
+      const h = gav ? 34 : 30
+      const w = ok(n) ? h * IMG[n].naturalWidth / IMG[n].naturalHeight : 44
+      const base = gav ? 74 + Math.random() * 30 : 30 + Math.random() * 14   // altura del borde de abajo sobre el piso
+      obs.push({ t: gav ? 'gaviota' : 'dron', aire: true, w, h, x: W + 30, y: piso + 6 - base - h, vx: gav ? 1.6 : 0.3, fase: Math.random() * 6 })
+      return gav ? 10 : 18
+    }
     const nuevoObs = () => {
+      if (score > 80 && Math.random() < Math.min(0.45, 0.26 + estrellas * 0.05)) return nuevoAereo()
       let r = Math.random(), tipo = TIPOS[0]
       for (const k of TIPOS) { if (r < k.p) { tipo = k; break } r -= k.p }
       if (tipo.t === 'carro' && score < 150) tipo = TIPOS[0]
@@ -430,6 +442,18 @@ export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, so
 
     // ── Dibujo: obstáculos y monedas ──
     const dibujarObs = (o) => {
+      if (o.aire) {
+        const yy = o.y + Math.sin(t * 0.12 + o.fase) * 4
+        const fr = o.t + (Math.floor(t / (o.t === 'gaviota' ? 9 : 4)) % 2 ? '_2' : '_1')
+        ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.beginPath(); ctx.ellipse(o.x + o.w / 2, piso + 5, o.w * 0.3, 3, 0, 0, 7); ctx.fill()
+        if (ok(fr)) ctx.drawImage(IMG[fr], o.x, yy, o.w, o.h)
+        else {
+          ctx.fillStyle = o.t === 'gaviota' ? '#f4f4f4' : '#222'
+          ctx.beginPath(); ctx.ellipse(o.x + o.w / 2, yy + o.h / 2, o.w / 2, o.h / 3, 0, 0, 7); ctx.fill()
+        }
+        if (o.t === 'dron' && Math.floor(t / 10) % 2) { ctx.fillStyle = '#ff3b3b'; ctx.beginPath(); ctx.arc(o.x + o.w * 0.5, yy + o.h * 0.55, 2.5, 0, 7); ctx.fill() }
+        return
+      }
       if (ok(o.t)) {
         sombra(o.x + o.w / 2, o.w * 0.9)
         ctx.drawImage(IMG[o.t], o.x, piso + 7 - o.h, o.w, o.h)
@@ -524,13 +548,6 @@ export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, so
       ctx.fillStyle = '#ffd54a'; ctx.beginPath(); ctx.moveTo(mx + 6, my + 3); ctx.lineTo(mx - 4, my - 2); ctx.lineTo(mx - 4, my + 8); ctx.closePath(); ctx.fill()
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(mx, my, 25, 0, 7); ctx.stroke()
       ctx.font = '800 8px system-ui'; ctx.fillStyle = '#fff'; ctx.fillText('N', mx, my - 27)
-      // distancia con el chef
-      if (chefActivo && gap < 100) {
-        ctx.textAlign = 'right'; ctx.font = '800 9px system-ui'; ctx.fillStyle = '#fff'
-        ctx.fillText('🚨 CHEF', W - 12, 76)
-        ctx.fillStyle = 'rgba(0,0,0,.5)'; rr(W - 62, 81, 52, 6, 3); ctx.fill()
-        ctx.fillStyle = gap < 40 ? '#ff3b3b' : gap < 70 ? '#ffb020' : '#2dd4a8'; rr(W - 62, 81, Math.max(4, 52 * gap / 100), 6, 3); ctx.fill()
-      }
       // banner
       if (banner) {
         const k2 = banner.vida / banner.max
@@ -554,6 +571,16 @@ export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, so
 
       // actualizar
       if (estado === 'corriendo') {
+        // piloto automático (solo pruebas internas: prop `piloto`)
+        if (piloto) {
+          const sig = obs.filter(o => o.x + o.w > dog.x - 10).sort((p, q) => p.x - q.x)[0]
+          if (sig) {
+            const d = sig.x - dog.x
+            if (!sig.aire && dog.enSuelo && d < vel * (sig.t === 'carro' ? 9 : 7) + 20) saltar()
+            else if (!sig.aire && sig.t === 'carro' && dog.saltos === 1 && dog.vy > -2) saltar()
+            else if (sig.aire && sig.t === 'dron' && dog.enSuelo && d < vel * 6 + 14) saltar()
+          }
+        }
         dog.vy += GRAV * dt; dog.y += dog.vy * dt
         if (dog.y >= piso) { dog.y = piso; dog.vy = 0; dog.enSuelo = true; dog.saltos = 0 }
         const v = vel * (stumble > 0 ? 0.55 : 1)
@@ -562,33 +589,36 @@ export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, so
         if (invuln > 0) invuln -= dt
 
         prox -= dt
-        if (prox <= 0) { const extra = nuevoObs(); prox = Math.max(40, 112 - vel * 4.2 + Math.random() * 55) + extra }
+        if (prox <= 0) { const extra = nuevoObs(); prox = Math.max(36, 102 - vel * 4.4 + Math.random() * 50) + extra }
         proxMon -= dt
         if (proxMon <= 0) { nuevasMonedas(); proxMon = 120 + Math.random() * 90 }
-        obs.forEach(o => { o.x -= v * dt }); obs = obs.filter(o => o.x + o.w > -20)
+        obs.forEach(o => { o.x -= (v + (o.vx || 0)) * dt }); obs = obs.filter(o => o.x + o.w > -20)
         monedas.forEach(m => { m.x -= v * dt }); monedas = monedas.filter(m => m.x > -20 && !m.ok)
 
         // colisiones
         const pd = pjDim()
         const [w, h] = pd ? [pd[0] * 0.62, pd[1] * 0.78] : (DIM[personaje] || DIM.hotdog)
         const bx = dog.x - w / 2 + 4, by = dog.y - h - 4, bw = w - 8, bh = h + 2
-        if (invuln <= 0) {
-          for (const o of obs) {
+        // Un solo choque = te atrapan (6-dic-2026: antes aguantaba 2-3 choques y era muy fácil)
+        for (const o of obs) {
+          let golpe
+          if (o.aire) {
+            const yy = o.y + Math.sin(t * 0.12 + o.fase) * 4
+            const mx = o.w * 0.18, my = o.h * 0.2
+            golpe = bx < o.x + o.w - mx && bx + bw > o.x + mx && by < yy + o.h - my && by + bh > yy + my
+          } else {
             const top = piso + 6 - o.h + (o.t === 'carro' ? 10 : 7)
             const mx = o.t === 'carro' ? 10 : o.w * 0.2
-            if (bx < o.x + o.w - mx && bx + bw > o.x + mx && by + bh > top) {
-              choques++
-              const antes = chefActivo
-              chefActivo = true
-              gap -= 38 + estrellas * 3
-              stumble = 34; invuln = 75; shake = 11
-              beep(110, 0.28, 'sawtooth', 0.07)
-              for (let i = 0; i < 16; i++) chispas.push({ x: dog.x, y: dog.y - 20, vx: (Math.random() - 0.5) * 7, vy: -Math.random() * 6, c: ['#ffd54a', '#ff6b74', '#fff'][i % 3], vida: 40 })
-              if (gap <= 0) { estado = 'atrapado'; tAtrapado = 0; beep(220, 0.5, 'square', 0.06) }
-              else if (!antes || !avisado) { mostrar('¡TE BUSCAN!', '#ff4d4d'); avisado = true }
-              else mostrar('¡CUIDADO!', '#ffb020', 70)
-              break
-            }
+            golpe = bx < o.x + o.w - mx && bx + bw > o.x + mx && by + bh > top
+          }
+          if (golpe) {
+            choques++
+            chefActivo = true; gap = Math.min(gap, 60)
+            shake = 12
+            beep(110, 0.28, 'sawtooth', 0.07); beep(220, 0.5, 'square', 0.05)
+            for (let i = 0; i < 18; i++) chispas.push({ x: dog.x, y: dog.y - 30, vx: (Math.random() - 0.5) * 7, vy: -Math.random() * 6, c: ['#ffd54a', '#ff6b74', '#fff'][i % 3], vida: 40 })
+            estado = 'atrapado'; tAtrapado = 0
+            break
           }
         }
         const cx = dog.x, cy = dog.y - h / 2 - 8
@@ -603,7 +633,7 @@ export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, so
           }
         }
 
-        score += 0.11 * dt * (v / V0)
+        score += 0.08 * dt * (v / V0)
 
         // estrellas / búsqueda
         const e = ESTRELLAS_PTS.filter(p => score >= p).length
@@ -613,8 +643,9 @@ export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, so
           if (!chefActivo) { chefActivo = true; gap = Math.min(gap, 72); mostrar('¡TE BUSCAN!', '#ff4d4d'); avisado = true }
           else mostrar(`★ NIVEL ${e} ★`, '#ffd54a', 80)
         }
-        vel = Math.min(VMAX, V0 + estrellas * 0.85 + score * 0.0007)
-        if (chefActivo) gap = Math.min(100, gap + (0.055 - estrellas * 0.007) * dt)
+        vel = Math.min(VMAX, V0 + estrellas * 1.0 + score * 0.0009)
+        // el chef se va acercando con cada estrella (solo decorativo: el choque es lo que te elimina)
+        if (chefActivo) gap += ((88 - estrellas * 7) - gap) * 0.01 * dt
 
         // boletos
         const b = Math.floor(score / ptsBoleto)
@@ -624,11 +655,11 @@ export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, so
         }
 
         // sirena suave
-        if (chefActivo && gap < 80) { sirena -= dt; if (sirena <= 0) { beep(Math.floor(t / 30) % 2 ? 620 : 820, 0.12, 'triangle', 0.012); sirena = 30 } }
+        if (chefActivo && gap < 85) { sirena -= dt; if (sirena <= 0) { beep(Math.floor(t / 30) % 2 ? 620 : 820, 0.12, 'triangle', 0.012); sirena = 30 } }
         if (Math.floor(t) % 6 === 0) onScore?.(Math.floor(score))
       } else if (estado === 'atrapado') {
         tAtrapado += dt
-        gap = Math.max(-25, gap - 1.2 * dt)
+        gap = Math.max(-25, gap - 1.6 * dt)
         if (tAtrapado > 55) {
           estado = 'fin'
           onGameOver?.({
@@ -648,7 +679,7 @@ export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, so
       fondo()
       obs.forEach(dibujarObs)
       monedas.forEach(dibujarMoneda)
-      if (chefActivo) { const chx = dog.x - 40 - gap * 1.1; if (chx > -80) chef(chx) }
+      if (chefActivo) { const chx = dog.x - 10 - gap * 0.9; if (chx > -60) chef(chx) }
       dibujarDog()
       flot.forEach(f => { f.y -= 1 * dt; f.vida -= dt; ctx.globalAlpha = Math.max(0, Math.min(1, f.vida / 25)); ctx.font = '900 14px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe680'; ctx.strokeStyle = '#1a0b2e'; ctx.lineWidth = 3; ctx.strokeText(f.txt, f.x, f.y); ctx.fillText(f.txt, f.x, f.y) })
       ctx.globalAlpha = 1; flot = flot.filter(f => f.vida > 0)
@@ -667,7 +698,7 @@ export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, so
         ctx.strokeText('TOCÁ PARA ARRANCAR', 0, 0); ctx.fillStyle = '#ffd54a'; ctx.fillText('TOCÁ PARA ARRANCAR', 0, 0); ctx.restore()
         ctx.font = '700 13px system-ui'; ctx.fillStyle = '#fff'
         ctx.fillText('Tocá = saltar · Tocá en el aire = doble salto', W / 2, H * 0.42 + 30)
-        ctx.fillText('Agarrá monedas · Si chocás, el chef se acerca', W / 2, H * 0.42 + 50)
+        ctx.fillText('Ojo con lo que vuela · Un choque y te atrapan', W / 2, H * 0.42 + 50)
       }
       if (estado === 'atrapado' || estado === 'fin') {
         ctx.fillStyle = `rgba(15,5,30,${Math.min(0.5, tAtrapado / 60)})`; ctx.fillRect(0, 0, W, H)
@@ -693,7 +724,7 @@ export default function FreakieCity({ personaje = 'hotdog', ptsBoleto = 1000, so
       canvas.removeEventListener('pointerdown', tap)
       try { ac?.close() } catch { /* nada */ }
     }
-  }, [personaje, ptsBoleto, sonido, assetsBase]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [personaje, ptsBoleto, sonido, assetsBase, piloto]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return <canvas ref={cv} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', borderRadius: 18 }} onContextMenu={e => e.preventDefault()} />
 }

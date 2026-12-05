@@ -1,5 +1,10 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 5-Dic-2026 — 🎮 Freakie City más difícil
+- Cesar: «está muy fácil, hasta intentando perder me gané un boleto». Ahora **un solo choque = te atrapan** (antes aguantaba 2-3). El chef queda solo de ambiente y se acerca con cada estrella.
+- Obstáculos en el aire: gaviota alta (si saltás, chocás) y dron bajo (hay que saltarlo justo). Sprites `gaviota_1/2`, `dron_1/2` en `public/juegos/freakie-city/`. Salen desde 80 pts, 26 % → 45 % según estrellas.
+- Más rápido (V0 6, máx 14) y menos puntos por distancia (0.08/frame). Prop `piloto` = piloto automático solo para pruebas.
+
 ## 5-Dic-2026 — 🎮 Prototipo «Freakie City» (juego de la rifa PS5 + pantalla)
 - `src/tracking/juegos/FreakieCity.jsx`: corredor canvas estilo ciudad neón (misma interfaz que Carreritas: `onGameOver`, `onScore`). Doble salto, monedas ×estrellas, 5 estrellas de búsqueda (200/500/900/1400/2000 pts), chef en scooter que se acerca con cada choque → «¡TE ATRAPARON!». Boleto cada `ptsBoleto`.
 - `JuegoRifaLab.jsx` (nav Marketing → «🧪 Juego rifa (prueba)», `users` = solo Cesar): selección de personaje, resultados, ranking y panel para calibrar pts/boleto y tope diario. Partidas solo en localStorage; NO guarda boletos en BD.
