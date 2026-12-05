@@ -77,6 +77,7 @@ const MiAsistencia       = lazy(() => import('./components/empleado/MiAsistencia
 const MiBoleta           = lazy(() => import('./components/empleado/MiBoleta'))
 const HorariosView       = lazy(() => import('./components/rrhh/HorariosView'))
 const CuponesView        = lazy(() => import('./components/marketing/CuponesView'))
+const JuegoRifaLab       = lazy(() => import('./components/marketing/JuegoRifaLab'))
 const ReportesMotoristasView = lazy(() => import('./components/delivery/ReportesMotoristasView'))
 const Amonestaciones     = lazy(() => import('./components/rrhh/Amonestaciones'))
 const UsuariosPinView    = lazy(() => import('./components/rrhh/UsuariosPinView'))
@@ -420,6 +421,8 @@ export default function App() {
         return <HorariosView user={user} />
       case 'cupones':
         return <CuponesView user={user} />
+      case 'lab-freakie-city':
+        return (user.id === '0a0ad760-38af-43a3-abc0-add9b4c53258' || user.rol === 'superadmin') ? <JuegoRifaLab user={user} /> : null
       case 'reportes-motoristas':
         return <ReportesMotoristasView user={user} />
       case 'amonestaciones':
