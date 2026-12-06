@@ -66,7 +66,14 @@ jobs:
         run: npm install --global vercel@65.14.0
 
       - name: Traer configuración del proyecto
-        run: vercel pull --yes --environment="$ENTORNO" --token="$VERCEL_TOKEN"
+        # La API de Vercel a veces responde "Project not found" sin motivo:
+        # se reintenta antes de dar la corrida por fallida.
+        run: |
+          for intento in 1 2 3 4; do
+            vercel pull --yes --environment="$ENTORNO" --token="$VERCEL_TOKEN" && exit 0
+            echo "Intento $intento falló; reintentando en 15 s"; sleep 15
+          done
+          exit 1
 
       - name: Build
         run: |
