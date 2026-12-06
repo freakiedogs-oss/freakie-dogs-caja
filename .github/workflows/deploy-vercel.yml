@@ -65,16 +65,6 @@ jobs:
       - name: Vercel CLI
         run: npm install --global vercel@65.14.0
 
-      - name: Diagnóstico temporal
-        run: |
-          for p in prj_rQOrb0XkNJvAbtvbkDaHrtwrV3gi prj_EBUp5BLrqa6W1F9AnxNDQVefp1A3; do
-            curl -s -o r.json -w "$p con teamId: %{http_code}\n" -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v9/projects/$p?teamId=$VERCEL_ORG_ID"
-            python3 -c "import json;d=json.load(open('r.json'));print('  ', d.get('name'), d.get('accountId','')[:8], (d.get('error') or {}).get('code'), (d.get('error') or {}).get('message'))"
-          done
-          curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v9/projects?teamId=$VERCEL_ORG_ID&limit=100" | python3 -c "import json,sys;d=json.load(sys.stdin);print('proyectos visibles:', len(d.get('projects',[])), [p['name'] for p in d.get('projects',[]) if 'freakie' in p['name']], (d.get('error') or {}).get('message'))"
-          echo "org id largo: ${#VERCEL_ORG_ID} prefijo: ${VERCEL_ORG_ID:0:5}"
-          rm -f r.json
-
       - name: Traer configuración del proyecto
         # La API de Vercel a veces responde "Project not found" sin motivo:
         # se reintenta antes de dar la corrida por fallida.
