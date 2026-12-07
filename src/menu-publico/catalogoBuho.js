@@ -378,7 +378,7 @@ export const NEGOCIO = {
   nombre: 'Freakie Dogs',
   descripcion: 'Freakie Dogs - Ese extra extraordinario 🌭🔥🌭',
   moneda: 'USD',
-  consumoMinimo: 3.98,
+  consumoMinimo: 4.00,   // 7-dic-2026 (Cesar): sube de $3.98 para que el Combo Freakie Dog solo ($3.99) no alcance. La BD manda: config_delivery.pedido_minimo
   // Horario de respaldo (fallback). La fuente real es la BD por sucursal
   // (Panel Delivery → RPC torre_*); el menú lo consulta en vivo y sólo cae
   // acá si la BD no responde. Alineado con Plaza Cafetalón (M001).
