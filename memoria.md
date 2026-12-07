@@ -1,5 +1,13 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 7-Dic-2026 — 🎮 Rifa PS5 + GTA 6 + Pantalla 65" (rifa en vivo el 23-dic)
+- **Regla:** pedido del menú web (WEB-%) con productos `subtotal - descuento` > $10 (sin envío), creado entre `_rifa_cfg().inicio` (7-dic) y `.cierre` (23-dic 12:00, provisional: aún no hay hora de la rifa) = 1 cupón. Cambiar fechas solo en `_rifa_cfg()` y en `RIFA` de `src/menu-publico/Rifa.jsx`.
+- **BD** (migración `rifa_ps5_cupones`): tabla `rifa_cupones` (numero serial, delivery_id único, nombre, teléfono, DUI obligatorio, sucursal), RLS sin políticas. RPCs anon `rifa_estado(token)` y `rifa_enviar(token, nombre, dui)` (idempotente).
+- **Menú** (diseño UX v2 «Navidad + Freak City»): banner HTML `public/banners/rifa-ps5.html` (iframe, cuenta regresiva al 23-dic, `?noche=1`) es el único banner hasta el 24-dic; `Rifa.jsx` → `TemaFreakCity` (modo noche 17:30–05:00, `?tema=noche|dia`; pestañas neón), `RifaFranja` (en `.mp-tabs-wrap` cuando el banner no se ve), `RifaLineaCarrito`, `RifaConfirmado` (en «¡Pedido enviado!», lleva al seguimiento). Se quitaron Combos Monster (BD + banner).
+- **TemaNavidad:** fuera trineo, esferas, guirnalda bajo pestañas y festón blanco sobre tarjetas; nieve más lenta (de noche en colores).
+- **Seguimiento:** `src/tracking/RifaCarta.jsx` (carta a Santa con arte de Cesar en `public/rifa/`), N° de cupón al enviar; si no llegó a $10 le recuerda el próximo pedido.
+- **Tickets:** `OneDrive/Freakie Dogs ERP/Rifa PS5/generar_cupones.py` + `plantilla_carta.jpg` → `Cupones/Cupones_para_imprimir.pdf` (4 por hoja) e `Individuales/`. Se corre con el JSON de `rifa_cupones`.
+
 ## 5-Dic-2026 — 🎮 Freakie City más difícil
 - Cesar: «está muy fácil, hasta intentando perder me gané un boleto». Ahora **un solo choque = te atrapan** (antes aguantaba 2-3). El chef queda solo de ambiente y se acerca con cada estrella.
 - Obstáculos en el aire: gaviota alta (si saltás, chocás) y dron bajo (hay que saltarlo justo). Sprites `gaviota_1/2`, `dron_1/2` en `public/juegos/freakie-city/`. Salen desde 80 pts, 26 % → 45 % según estrellas.

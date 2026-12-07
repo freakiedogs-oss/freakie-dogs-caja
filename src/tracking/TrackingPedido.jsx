@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { db } from '../supabase'
 import EncuestaEntrega from './EncuestaEntrega'
+import RifaCarta from './RifaCarta'
 
 // Mapa 3D (por defecto) + mapa normal de calles, con selector (19-nov-2026)
 const MapaSeguimiento = lazy(() => import('./MapaSeguimiento'))
@@ -245,6 +246,9 @@ export default function TrackingPedido() {
           </div>
         )}
       </div>
+
+      {/* Rifa PS5 (7-dic-2026): carta a Santa = cupón */}
+      <RifaCarta token={token} />
 
       {/* Juego mientras espera (no cuando ya llegó) */}
       {!entregado && (

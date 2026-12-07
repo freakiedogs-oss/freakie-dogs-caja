@@ -1,0 +1,73 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Banner rifa PS5 + GTA 6 + Pantalla 65" (7-dic-2026). Diseño UX v2. Se muestra en el carrusel del menú (iframe).
+     ?noche=1 → versión noche. Cuenta regresiva al 23 de diciembre (día de la rifa). -->
+<style>*{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;overflow:hidden;background:#140626}
+:root{
+ --fd:#E63946;--fdT:#D62839;--fdD:#C41E33;          /* rojo Freakie · rojo AA · rojo cinta */
+ --vg:#0e3b2c;--vg2:#145a40;--vgT:#17784d;--vgL:#f1f8f4; /* verde navideño */
+ --n0:#0d0419;--n1:#140626;--n2:#1f0d3a;--n3:#2a1450;
+ --pk:#ff3fb4;--pk2:#ff5fd0;--cy:#3fe0ff;--cy2:#9feaff;--ye:#ffd54a;--rd:#b5121b;
+ --nt1:#ffffff;--nt2:#cdbfe9;--nt3:#a898cf;
+ --cr:#FAE8CA;--gr:#14532d;--sr:#C8102E;
+ --f:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Apple Color Emoji","Segoe UI Emoji",sans-serif;
+ --tw:173.67px; /* ancho de una tira de luces a 32 px de alto */
+}
+@keyframes tw{from{opacity:.05}to{opacity:1}}
+.bn{position:absolute;left:0;top:0;width:390px;transform-origin:0 0;height:220px;overflow:hidden;background:var(--n1);cursor:pointer}
+.bn:after{content:'';position:absolute;left:0;right:0;bottom:0;height:6px;z-index:7;background:repeating-linear-gradient(45deg,#E63946 0 9px,#fff 9px 18px)}
+.bn .lu{top:40px}
+.bn .bg{position:absolute;inset:0;background:url(/juegos/freakie-city/fondo_noche.webp) 62% 70%/cover no-repeat}
+.bn.dia .bg{background-image:url(/juegos/freakie-city/fondo_dia.webp)}
+.bn.dia .sh{background:linear-gradient(90deg,rgba(20,6,38,.92) 0,rgba(20,6,38,.8) 42%,rgba(20,6,38,.12) 68%,transparent 100%),linear-gradient(0deg,rgba(20,6,38,.45),transparent 30%)}
+.bn .sh{position:absolute;inset:0;background:linear-gradient(90deg,rgba(20,6,38,.94) 0,rgba(20,6,38,.86) 42%,rgba(20,6,38,.25) 70%,rgba(20,6,38,.05) 100%),linear-gradient(0deg,rgba(20,6,38,.55),transparent 35%)}
+.bn .neon{position:absolute;left:10px;top:38px;height:30px}
+.bn .ttl{position:absolute;left:14px;top:67px;font:italic 900 38px/1 var(--f);color:var(--ye);letter-spacing:.5px;text-shadow:3px 3px 0 var(--rd),0 0 18px rgba(255,213,74,.35)}
+.bn .cdl{position:absolute;left:15px;top:111px;font:800 10px/1 var(--f);letter-spacing:1.2px;color:var(--cy2);text-transform:uppercase}
+.cd{display:flex;gap:5px}
+.bn .cd{position:absolute;left:14px;top:125px}
+.cd div{width:43px;height:46px;border:1.5px solid var(--cy);border-radius:10px;background:rgba(13,4,25,.78);box-shadow:0 0 10px rgba(63,224,255,.35),inset 0 0 8px rgba(63,224,255,.15);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.cd b{display:block;font:900 20px/1 var(--f);color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 0 8px rgba(255,95,208,.7)}
+.cd b.fl{animation:fl .35s ease-out}
+@keyframes fl{from{transform:translateY(-9px);opacity:.2}}
+.cd span{font:800 9px/1 var(--f);color:var(--cy2);letter-spacing:.6px;margin-top:3px}
+.bn .tk{position:absolute;left:14px;top:177px}
+.tkt{display:flex;height:32px;filter:drop-shadow(0 0 8px rgba(255,200,60,.45))}
+.tkt .m{background:linear-gradient(135deg,#fff3b0,#ffd54a 35%,#f5a400 70%,#ffe680);border:1.5px solid #7a4a00;border-right:1.5px dashed #7a4a00;border-radius:7px 0 0 7px;padding:0 8px;display:flex;flex-direction:column;justify-content:center;color:#4a2200}
+.tkt .m b{font:900 13px/1 var(--f);letter-spacing:.3px}.tkt .m small{font:800 9.5px/1.1 var(--f)}
+.tkt .s{width:16px;background:linear-gradient(135deg,#ffe680,#f5a400);border:1.5px solid #7a4a00;border-left:0;border-radius:0 7px 7px 0}
+.bn .tv{position:absolute;right:-8px;top:36px;width:196px;filter:drop-shadow(0 0 14px rgba(63,224,255,.35))}
+.bn .ps5{position:absolute;left:258px;top:68px;height:124px;filter:drop-shadow(-3px 0 8px rgba(255,95,208,.7)) drop-shadow(3px 0 8px rgba(63,224,255,.7)) drop-shadow(0 8px 8px rgba(0,0,0,.5))}
+.bn .gta{position:absolute;right:12px;top:114px;width:40px;height:52px;border-radius:6px;background:linear-gradient(160deg,#2b0f52,#0e0420);border:2px solid var(--pk2);box-shadow:0 0 10px rgba(255,95,208,.7);transform:rotate(7deg);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.bn .gta b{font:900 11px/1 var(--f);color:#fff}.bn .gta i{font:italic 900 26px/1 var(--f);color:var(--ye);text-shadow:1.5px 1.5px 0 var(--rd)}
+.bn .cta{position:absolute;right:12px;bottom:16px;height:44px;padding:0 16px;border-radius:999px;background:var(--fdT);border:2px solid #fff;color:#fff;font:italic 900 15px/40px var(--f);box-shadow:0 4px 12px rgba(0,0,0,.4);z-index:8}
+.bn .tk .m b{white-space:nowrap}
+.bn.noche:after{background:repeating-linear-gradient(45deg,#ff3fb4 0 9px,#1a0a30 9px 18px);box-shadow:0 0 10px rgba(255,63,180,.6)}
+</style></head><body>
+<div class="bn" id="bn" role="img" aria-label="Se rifa PS5 + GTA 6 + Pantalla 65 pulgadas">
+ <div class="bg"></div><div class="sh"></div>
+ <img class="tv" src="/rifa/tv.webp" alt=""><img class="ps5" src="/rifa/ps5.webp" alt="">
+ <div class="gta"><b>GTA</b><i>6</i></div>
+ <img class="neon" src="/rifa/neon.webp" alt="Freak City">
+ <div class="ttl">SE RIFA</div>
+ <div class="cdl" id="cdl">Rifa en vivo · 23 de diciembre</div>
+ <div class="cd" id="cd"><div><b>00</b><span>DÍAS</span></div><div><b>00</b><span>HRS</span></div><div><b>00</b><span>MIN</span></div><div><b>00</b><span>SEG</span></div></div>
+ <div class="tk"><div class="tkt"><div class="m"><b>1 CUPÓN 🎟️</b><small>en compras mayores a $10</small></div><div class="s"></div></div></div>
+ <div class="cta" id="cta">¡PIDE YA! →</div>
+</div>
+<script>
+const bn=document.getElementById('bn');
+const noche=new URLSearchParams(location.search).get('noche')==='1';
+if(noche)bn.classList.add('noche');else bn.classList.add('dia');
+function fit(){bn.style.transform='scale('+(innerWidth/390)+')';bn.style.height=(innerHeight/(innerWidth/390))+'px'}
+addEventListener('resize',fit);fit();
+const META=new Date('2026-12-23T00:00:00-06:00').getTime();
+const quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const p2=n=>String(n).padStart(2,'0');
+function tick(){let x=Math.max(0,Math.floor((META-Date.now())/1000));
+ if(x===0){document.getElementById('cd').style.display='none';document.getElementById('cdl').textContent='🎉 ¡Hoy es la rifa en vivo!';return}
+ const v=[Math.floor(x/86400),Math.floor(x%86400/3600),Math.floor(x%3600/60),x%60];
+ document.querySelectorAll('#cd b').forEach((b,i)=>{const t=p2(v[i]);if(b.textContent!==t){b.textContent=t;if(!quieto){b.classList.remove('fl');void b.offsetWidth;b.classList.add('fl')}}})}
+tick();setInterval(tick,1000);
+// tocar el banner baja al menú
+document.body.addEventListener('click',()=>{try{parent.postMessage({tipo:'rifa-banner'},'*')}catch(e){}});
+</script></body></html>
