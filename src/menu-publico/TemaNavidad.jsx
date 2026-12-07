@@ -6,8 +6,9 @@
 // Decora el menú SIN tocar su estructura: borde de bastón de caramelo, luces
 // (imagen Higgsfield), esferas que se mecen, gorro de Santa en el logo, cinta
 // «¡Feliz Freakie Navidad!», guirnalda bajo las pestañas, nieve sobre cada
-// tarjeta, nieve cayendo y el trineo de Santa cruzando cada ~25 s.
-// El trineo es solo decorativo (sin premio, decisión de Cesar).
+// tarjeta, nieve cayendo.
+// 7-dic-2026 (rifa PS5): se quitaron el trineo, las esferas, la guirnalda bajo las pestañas y el
+// festón blanco sobre las tarjetas (Cesar: saturaba). Nieve más lenta y con menos copos.
 // Con «reducir movimiento» del teléfono: sin nieve que cae ni trineo.
 // Imágenes en public/navidad/{trineo,luces,gorro}.webp.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -41,15 +42,7 @@ const CSS = `
 .fdn-gorro{position:absolute;top:-38px;right:-26px;width:78px;height:78px;z-index:50;pointer-events:none;object-fit:contain}
 .fdn-cinta{margin:10px 14px 2px;padding:9px 12px;border-radius:12px;background:#e63946;color:#fff;font-weight:800;font-size:14px;text-align:center;box-shadow:inset 0 0 0 2px #ffd23f}
 .fdn-cinta small{display:block;font-weight:600;font-size:12px;color:#ffe9a6;margin-top:2px}
-.mp-tabs-wrap{position:relative}
-.mp-tabs-wrap:after{content:'';position:absolute;left:0;right:0;bottom:-9px;height:12px;pointer-events:none;z-index:4;
- background:radial-gradient(circle at 6px 2px,#e63946 2.5px,transparent 3px) 0 0/34px 12px,radial-gradient(circle at 22px 4px,#ffd23f 2.5px,transparent 3px) 0 0/34px 12px,repeating-linear-gradient(135deg,#1f7a4d 0 5px,#2a9d6f 5px 10px);
- -webkit-mask:radial-gradient(10px 7px at 50% 0,#000 98%,transparent) 0 0/17px 12px;mask:radial-gradient(10px 7px at 50% 0,#000 98%,transparent) 0 0/17px 12px}
-.mp-tab.active{color:#e63946 !important;border-bottom-color:#1f8a5b !important}
 .mp-seccion-titulo:before{content:'❄ ';color:#2a9d6f}
-.mp-seccion > div > button,.mp-card{position:relative;overflow:hidden}
-.mp-seccion > div > button:before,.mp-card:before{content:'';position:absolute;left:-2px;right:-2px;top:-2px;height:12px;z-index:2;pointer-events:none;
- background:#fff;-webkit-mask:radial-gradient(7px 6px at 50% 100%,transparent 98%,#000) 0 0/14px 11px;mask:radial-gradient(7px 6px at 50% 100%,transparent 98%,#000) 0 0/14px 11px;filter:drop-shadow(0 2px 1px rgba(90,130,170,.55))}
 .fdn-nieve{position:fixed;inset:0;pointer-events:none;z-index:40}
 .fdn-trineo{position:fixed;width:250px;z-index:45;pointer-events:none;left:var(--ini);animation:fdn-vuela 7s linear forwards}
 .fdn-trineo img{width:250px;display:block;animation:fdn-flota 1s ease-in-out infinite alternate;filter:drop-shadow(0 4px 6px #0003)}
@@ -75,11 +68,6 @@ export default function TemaNavidad() {
       if (!cont || !logo || !info) { if (vivo && intento++ < 40) timer = setTimeout(decorar, 250); return }
 
       poner(Object.assign(document.createElement('div'), { className: 'fdn-luces' }), cont, true)
-      const bolas = poner(Object.assign(document.createElement('div'), { className: 'fdn-bolas' }), cont, true)
-      ;[['8%', '#e63946', '40px'], ['84%', '#ffd23f', '58px'], ['92%', '#2a9d6f', '34px']].forEach(([x, col, h]) => {
-        const b = document.createElement('div'); b.className = 'fdn-bola'; b.style.left = x
-        b.style.setProperty('--c', col); b.style.setProperty('--h', h); b.innerHTML = '<b></b>'; bolas.appendChild(b)
-      })
       poner(Object.assign(document.createElement('img'), { className: 'fdn-gorro', src: '/navidad/gorro.webp', alt: '' }), logo)
       const cinta = Object.assign(document.createElement('div'), { className: 'fdn-cinta' })
       cinta.innerHTML = '🎄 ¡Feliz Freakie Navidad! 🎁<small>Tu antojo navideño, calientito hasta tu casa</small>'
@@ -93,34 +81,24 @@ export default function TemaNavidad() {
       const medir = () => { cv.width = window.innerWidth; cv.height = window.innerHeight }
       medir(); window.addEventListener('resize', medir)
       creados.push({ remove: () => window.removeEventListener('resize', medir) })
-      const copos = Array.from({ length: 60 }, () => ({
+      const copos = Array.from({ length: 32 }, () => ({
         x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
-        r: 1.5 + Math.random() * 3, v: 0.5 + Math.random() * 1.2, d: Math.random() * 6,
+        r: 1 + Math.random() * 2.2, v: 0.35 + Math.random() * 0.7, d: Math.random() * 6,
       }))
       const tick = (t) => {
         x.clearRect(0, 0, cv.width, cv.height)
+        const noche = document.body.classList.contains('fc-noche')
         x.fillStyle = '#fff'; x.shadowColor = 'rgba(70,110,150,.7)'; x.shadowBlur = 3
         for (const f of copos) {
           f.y += f.v; f.x += Math.sin(t / 1000 + f.d) * 0.4
           if (f.y > cv.height) { f.y = -5; f.x = Math.random() * cv.width }
+          if (noche) x.fillStyle = ['#ffffff', '#9feaff', '#ffc2ee'][Math.floor(f.d) % 3]
           x.beginPath(); x.arc(f.x, f.y, f.r, 0, 7); x.fill()
         }
         raf = requestAnimationFrame(tick)
       }
       raf = requestAnimationFrame(tick)
 
-      // Trineo de Santa: cruza el menú de derecha a izquierda (solo decorativo)
-      const trineo = () => {
-        if (document.hidden || document.querySelector('.fdn-trineo')) return
-        const r = cont.getBoundingClientRect()
-        const t = document.createElement('div'); t.className = 'fdn-trineo'
-        t.innerHTML = '<img src="/navidad/trineo.webp" alt="">'
-        t.style.setProperty('--ini', `${r.right}px`); t.style.setProperty('--fin', `${r.left - 260}px`)
-        t.style.top = `${110 + Math.random() * 260}px`
-        document.body.appendChild(t); setTimeout(() => t.remove(), 7200)
-      }
-      timer = setTimeout(trineo, 3000)
-      loop = setInterval(trineo, 25000)
     }
     decorar()
 

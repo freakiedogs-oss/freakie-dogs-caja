@@ -9,6 +9,7 @@ import { db } from '../supabase'
 import { URL_DELIVERY } from '../config'
 import { NEGOCIO, BANNERS } from './catalogoBuho'
 import TemaNavidad from './TemaNavidad'
+import { TemaFreakCity, RifaFranja, RifaLineaCarrito, RifaConfirmado, esNocheFC } from './Rifa'
 
 // Leaflet pesa ~150 KB y solo lo necesita el ~30% de clientes cuyo GPS falla.
 // Cargarlo aparte mantiene liviano el menú, que es lo primero que ve la gente.
@@ -497,6 +498,7 @@ export default function MenuPublico() {
   return (
     <div className="mp-page">
       <TemaNavidad />
+      <TemaFreakCity />
       <div className="mp-container">
 
         {/* HERO BANNER */}
@@ -550,6 +552,7 @@ export default function MenuPublico() {
         {/* TABS CATEGORIAS (sticky) */}
         {menu.length > 0 && (
           <div className="mp-tabs-wrap">
+            <RifaFranja />
             <div className="mp-tabs">
               {menu.map(cat => (
                 <button
@@ -843,6 +846,14 @@ function HeroBanner() {
     return BANNERS.filter(b => (!b.desde || ahora >= Date.parse(b.desde)) && (!b.hasta || ahora < Date.parse(b.hasta)))
   }, [])
   const [idx, setIdx] = useState(0)
+  useEffect(() => {
+    const alMensaje = (e) => {
+      if (e.data?.tipo !== 'rifa-banner') return
+      document.querySelector('.mp-tabs-wrap')?.scrollIntoView({ behavior: 'smooth' })
+    }
+    window.addEventListener('message', alMensaje)
+    return () => window.removeEventListener('message', alMensaje)
+  }, [])
   // Auto-slide: 4 s por banner, o lo que diga `ms` (los animados se quedan más)
   useEffect(() => {
     if (lista.length <= 1) return
@@ -853,7 +864,17 @@ function HeroBanner() {
   return (
     <div className="mp-hero">
       <div className="mp-hero-slider">
-        {lista.map((b, i) => (
+        {lista.map((b, i) => b.html ? (
+          // Banner animado en HTML (rifa PS5): iframe con su propia cuenta regresiva
+          <iframe
+            key={b.id}
+            title={b.titulo || 'Banner'}
+            className={`mp-hero-slide ${i === idx ? 'active' : ''}`}
+            src={`${b.html}${esNocheFC() ? '?noche=1' : ''}`}
+            style={{ border: 0, width: '100%', height: '100%', display: 'block' }}
+            loading="eager"
+          />
+        ) : (
           <div
             key={b.id}
             className={`mp-hero-slide ${i === idx ? 'active' : ''}`}
@@ -1980,6 +2001,7 @@ function CarritoDrawer({ items, total, onClose, onUpdate, onCheckout, reglas,
                 </div>
               </div>
             ))}
+            <RifaLineaCarrito productos={totalNeto} />
             <div className="mp-drawer-total">
               <span>Total</span>
               <span className="mp-drawer-total-num">{fmt(totalNeto)}</span>
@@ -2058,6 +2080,9 @@ function PedidoEnviado({ datos, onClose }) {
             Tu pedido es el <b>{datos.numero_orden}</b>
             {datos.total ? <> · <b>{fmt(datos.total)}</b></> : null}
           </div>
+
+          <RifaConfirmado trackHref={trackHref}
+            productos={Number(datos.total || 0) - (datos.tipo !== 'recoger' ? Number(datos.costoEnvio || 0) : 0)} />
 
           {lineaPago && (
             <div className="mp-enviado-pagado" style={{ background: '#fff7e0', color: '#7a5a00', borderColor: '#f0d58a' }}>
