@@ -1,5 +1,11 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 7-Dic-2026 — 💸 CxP en vivo: migraciones de pasos 1 y 2 al repo + medición
+- Las 5 migraciones aplicadas en prod del 1 al 3-dic desde otra sesión (`cxp_formula_unica_a`, `_b1`, `_b2`, `_b3`, `cxp_vista_en_vivo`) no estaban en git. Se copiaron de `supabase_migrations.schema_migrations` a `supabase/migrations/20261201b…20261203b_cxp_*.sql` (md5 igual al aplicado). La `_b2` reescribe funciones con regex y no se puede correr dos veces.
+- **Medición 7-dic:** 0 DTE fuera de la fórmula (`total_pagado = pago_manual + fuentes`). `v_cxp_facturas`: 4,047 facturas con saldo, $1,404,059 neto ($544,519 desde el corte del 1-sep + $859,541 de saldo inicial por revisar, 2,446 facturas). 3,089 DTE con `pago_manual` > 0 ($1.29M, son marcados a mano sin comprobante).
+- **Ingesta WhatsApp:** 178 aplicados ($195,281) · 138 en «revisar» ($157,645) · 77 sin CCF ($37,368). Por qué quedan en revisar: el OCR siempre lee el CCF con **4 dígitos** y 160 de 252 coinciden con más de una factura (2.3 en promedio); `fn_pago_match_ccf` elige la mejor por CCF sin mirar proveedor ni fecha. Causas: 48 pago menor que las facturas (¿abonos?), 26 pago mayor, 24 con varios proveedores, 11 sin ningún CCF en `compras_dte` ($60K), 11 «cerca» (<$1), 6 ya pagadas, 10 con algún CCF faltante.
+- Simulado sin escribir: exigir mismo proveedor en todos los CCF + factura emitida antes del pago → 11 pasarían a exacto ($20,402) y 23 a «cerca». Los otros 104 ($127.5K) necesitan otra regla (abonos parciales, match por número de comprobante BAC contra `bank_transacciones`) o revisión a mano.
+
 ## 7-Dic-2026 — 🎮 Rifa PS5 + GTA 6 + Pantalla 65" (rifa en vivo el 23-dic)
 - **Regla:** pedido del menú web (WEB-%) con productos `subtotal - descuento` > $10 (sin envío), creado entre `_rifa_cfg().inicio` (7-dic) y `.cierre` (23-dic 12:00, provisional: aún no hay hora de la rifa) = 1 cupón. Cambiar fechas solo en `_rifa_cfg()` y en `RIFA` de `src/menu-publico/Rifa.jsx`.
 - **BD** (migración `rifa_ps5_cupones`): tabla `rifa_cupones` (numero serial, delivery_id único, nombre, teléfono, DUI obligatorio, sucursal), RLS sin políticas. RPCs anon `rifa_estado(token)` y `rifa_enviar(token, nombre, dui)` (idempotente).
