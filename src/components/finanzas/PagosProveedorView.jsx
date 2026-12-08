@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { db, URL_SB, KEY_SB } from '../../supabase'
+import { dbFin } from '../../supabaseFinanzas'
 import InfoTip from '../ui/InfoTip'
 import { useToast } from '../../hooks/useToast'
 
@@ -652,28 +653,226 @@ function PendientesConciliar({ pagos, onRefresh }) {
 // ═══════════════════════════════════════════════════════════
 // TAB 3: CUENTAS POR PAGAR
 // ═══════════════════════════════════════════════════════════
-function CuentasPorPagar({ cxp, onRefresh }) {
+// Por qué quedaron en «revisar» los comprobantes de la ingesta (v_ingesta_revisar_causa) y cuánto
+// figura pagado sin comprobante (v_cxp_pago_manual_resumen). Ambas vistas están detrás del gate de
+// finanzas (dbFin): si no hay sesión, SesionFinanzasModal pide el PIN.
+const CAUSAS_REVISAR = {
+  pago_mayor: ['Pago mayor que las facturas', 'El comprobante suma más que los CCF que trae (¿falta algún CCF o se pagó otra factura?)'],
+  varios_proveedores: ['CCF de varios proveedores', 'Los 4 dígitos del CCF coinciden con facturas de proveedores distintos'],
+  sin_facturas: ['Ningún CCF existe en el ERP', 'La factura no ha llegado por correo o el CCF se leyó mal'],
+  pago_menor: ['Pago menor que las facturas', 'Posible abono parcial'],
+  ya_pagadas: ['Facturas ya pagadas', 'Las facturas ya figuran pagadas (¿pago repetido o ya conciliado por banco?)'],
+  cerca: ['Diferencia menor a $1', 'Casi cuadra: redondeo o retención'],
+  faltan_ccf: ['Falta algún CCF', 'Parte de los CCF del comprobante no está en el ERP'],
+  dif_chica: ['Diferencia de $1 a $20', 'Posible retención o comisión'],
+  sin_monto: ['Sin monto leído', 'El OCR no leyó el monto'],
+}
+
+function DiagnosticoCxP() {
+  const [causas, setCausas] = useState(null)
+  const [manual, setManual] = useState(null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    let vivo = true
+    ;(async () => {
+      const [r1, r2] = await Promise.all([
+        dbFin.from('v_ingesta_revisar_causa').select('id, monto, causa, ccf_ambiguos, uploaded_by'),
+        dbFin.from('v_cxp_pago_manual_resumen').select('*').maybeSingle(),
+      ])
+      if (!vivo) return
+      if (r1.error || r2.error) { setError((r1.error || r2.error).message); return }
+      const agg = {}
+      for (const r of r1.data || []) {
+        const a = agg[r.causa] || (agg[r.causa] = { n: 0, monto: 0 })
+        a.n += 1; a.monto += Number(r.monto || 0)
+      }
+      setCausas({
+        total: (r1.data || []).length,
+        monto: (r1.data || []).reduce((s, r) => s + Number(r.monto || 0), 0),
+        ambiguos: (r1.data || []).filter(r => r.ccf_ambiguos > 0).length,
+        whatsapp: (r1.data || []).filter(r => r.uploaded_by === 'ingesta-whatsapp').length,
+        lista: Object.entries(agg).sort((a, b) => b[1].n - a[1].n),
+      })
+      setManual(r2.data)
+    })()
+    return () => { vivo = false }
+  }, [])
+
+  if (error) return <div className="card" style={{ padding: 12, marginBottom: 16, fontSize: 12, color: '#888' }}>Diagnóstico no disponible: {error}</div>
+  if (!causas) return <div className="card" style={{ padding: 12, marginBottom: 16, fontSize: 12, color: '#888' }}>Cargando diagnóstico…</div>
+
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10, marginBottom: 16 }}>
+      <div className="card" style={{ padding: 14 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>
+          🔍 Comprobantes en «revisar»: {causas.total} · {fmt(causas.monto)}
+          <InfoTip text="Comprobantes de WhatsApp que no se aplicaron solos. Se revisan en Finanzas → Banco → 🤖 Ingesta. La causa se recalcula en vivo con el mismo criterio de la ingesta." />
+        </div>
+        <div style={{ fontSize: 11, color: '#888', marginBottom: 8 }}>
+          {causas.whatsapp} de WhatsApp · {causas.total - causas.whatsapp} de la vía iPhone (hasta ago) · {causas.ambiguos} traen algún CCF de 4 dígitos que coincide con más de una factura
+        </div>
+        {causas.lista.map(([k, v]) => (
+          <div key={k} title={CAUSAS_REVISAR[k]?.[1] || ''} style={{ display: 'grid', gridTemplateColumns: '1fr 40px 100px', gap: 6, fontSize: 12, padding: '3px 0', borderBottom: '1px solid #222' }}>
+            <span style={{ color: '#ddd' }}>{CAUSAS_REVISAR[k]?.[0] || k}</span>
+            <span style={{ textAlign: 'right', color: '#aaa' }}>{v.n}</span>
+            <span style={{ textAlign: 'right', color: '#aaa' }}>{fmt(v.monto)}</span>
+          </div>
+        ))}
+      </div>
+      {manual && (
+        <div className="card" style={{ padding: 14 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+            ✋ Pagadas sin comprobante
+            <InfoTip text="Facturas que figuran pagadas (total o parcial) sin ningún pago registrado detrás: marcado histórico o manual (compras_dte.pago_manual). Desde el 1-sep debería ser $0." />
+          </div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#f97316' }}>{fmt(manual.monto)}</div>
+          <div style={{ fontSize: 11, color: '#888' }}>{Number(manual.facturas).toLocaleString('en-US')} facturas en total</div>
+          <div style={{ fontSize: 12, marginTop: 6, color: Number(manual.monto_desde_corte) > 0 ? '#ef4444' : '#4ade80' }}>
+            Desde 1-sep: {manual.facturas_desde_corte} facturas · {fmt(manual.monto_desde_corte)}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const RECEPCION = {
+  recibida: { icono: '✅', color: '#4ade80' },
+  posible: { icono: '❓', color: '#fbbf24', texto: 'Por confirmar', tip: 'El cruce automático propone una recepción; confirmala en Almacén → Conciliación' },
+  gasto_caja: { icono: '🧾', color: '#9ca3af', texto: 'Gasto de caja', tip: 'Compra cruzada con un egreso de caja de sucursal: no pasa por Casa Matriz' },
+  sin_recepcion: { icono: '❌', color: '#ef4444', texto: 'Sin recepción', tip: 'No hay recepción en el ERP para esta factura' },
+}
+
+function RecepcionCelda({ d }) {
+  const r = RECEPCION[d.estado_recepcion] || RECEPCION.sin_recepcion
+  const texto = d.estado_recepcion === 'recibida'
+    ? `${d.recepcion_sucursal === 'Casa Matriz' ? 'CM' : (d.recepcion_sucursal || 'Recibida')} ${fmtDate(d.recepcion_fecha)?.slice(0, 6) || ''}`
+    : r.texto
+  return (
+    <span title={r.tip || `Recibida en ${d.recepcion_sucursal || '—'} el ${fmtDate(d.recepcion_fecha)}`}
+      style={{ textAlign: 'right', color: r.color, fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>
+      {r.icono} {texto}
+    </span>
+  )
+}
+
+// Marcar pagada una factura (total o abono) desde Cuentas x Pagar. Va por la RPC cxp_marcar_pagado:
+// crea pagos_proveedor + aplicación y el trigger de la fórmula única recalcula la factura. Se deshace
+// borrando el pago en la pestaña Historial.
+function MarcarPagado({ factura, user, onCancel, onDone }) {
+  const toast = useToast()
+  const [metodo, setMetodo] = useState('transferencia')
+  const [monto, setMonto] = useState(Number(factura.saldo).toFixed(2))
+  // fecha de El Salvador (UTC-6): today() usa UTC y después de las 6 pm daría mañana
+  const [fecha, setFecha] = useState(() => new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10))
+  const [referencia, setReferencia] = useState('')
+  const [notas, setNotas] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  const saldo = Number(factura.saldo)
+  const m = parseFloat(monto)
+  const montoOk = m > 0 && m <= saldo + 0.01
+
+  const guardar = async () => {
+    if (!montoOk) return
+    setGuardando(true)
+    const { data, error } = await db.rpc('cxp_marcar_pagado', {
+      p_quien: user?.id, p_dte: factura.id, p_metodo: metodo, p_fecha: fecha,
+      p_monto: m, p_referencia: referencia || null, p_notas: notas || null,
+    })
+    setGuardando(false)
+    if (error) { toast.error(error.message); return }
+    toast.success(data?.estado_pago === 'pagado'
+      ? `Factura pagada (${metodo})`
+      : `Abono de ${fmt(data?.monto)} registrado (${metodo})`)
+    onDone()
+  }
+
+  const btn = (k, l) => (
+    <button key={k} onClick={() => setMetodo(k)} style={{
+      padding: '5px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+      border: metodo === k ? '2px solid #4ade80' : '1px solid #444',
+      background: metodo === k ? 'rgba(74,222,128,0.12)' : 'transparent',
+      color: metodo === k ? '#4ade80' : '#aaa',
+    }}>{l}</button>
+  )
+  const input = { background: '#111', border: '1px solid #444', borderRadius: 6, color: '#ddd', padding: '5px 8px', fontSize: 12 }
+
+  return (
+    <div style={{ margin: '4px 0 8px', padding: 10, borderRadius: 8, border: '1px solid #4ade8055', background: 'rgba(74,222,128,0.05)' }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+        <span style={{ fontSize: 12, color: '#aaa' }}>¿Cómo se pagó?</span>
+        {btn('transferencia', '🏦 Transferencia')}
+        {btn('efectivo', '💵 Efectivo')}
+        {btn('cheque', '🧾 Cheque')}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <label style={{ fontSize: 11, color: '#888' }}>Monto
+          <input type="number" step="0.01" value={monto} onChange={e => setMonto(e.target.value)} style={{ ...input, width: 100, marginLeft: 4 }} />
+        </label>
+        <label style={{ fontSize: 11, color: '#888' }}>Fecha
+          <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} style={{ ...input, marginLeft: 4 }} />
+        </label>
+        {metodo !== 'efectivo' && (
+          <input placeholder={metodo === 'cheque' ? 'N° de cheque' : 'N° comprobante BAC'} value={referencia}
+            onChange={e => setReferencia(e.target.value)} style={{ ...input, width: 150 }} />
+        )}
+        <input placeholder="Nota (opcional)" value={notas} onChange={e => setNotas(e.target.value)} style={{ ...input, flex: 1, minWidth: 120 }} />
+      </div>
+      <div style={{ fontSize: 11, color: montoOk ? '#888' : '#ef4444', marginTop: 6 }}>
+        {montoOk
+          ? (m < saldo - 0.005 ? `Abono parcial: queda ${fmt(saldo - m)} por pagar` : 'Queda pagada completa')
+          : `El monto tiene que ser mayor que 0 y no más que el saldo (${fmt(saldo)})`}
+      </div>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
+        <button onClick={onCancel} disabled={guardando} style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #444', background: 'transparent', color: '#aaa', fontSize: 12, cursor: 'pointer' }}>Cancelar</button>
+        <button onClick={guardar} disabled={!montoOk || guardando} style={{
+          padding: '6px 14px', borderRadius: 6, border: 'none', background: montoOk ? '#16a34a' : '#333',
+          color: '#fff', fontSize: 12, fontWeight: 700, cursor: montoOk ? 'pointer' : 'not-allowed',
+        }}>{guardando ? 'Guardando…' : 'Registrar pago'}</button>
+      </div>
+    </div>
+  )
+}
+
+function CuentasPorPagar({ cxp, onRefresh, user }) {
+  const [pagando, setPagando] = useState(null)
   const [expandedProv, setExpandedProv] = useState(null)
   const [detalle, setDetalle] = useState([])
   const [loadingDetail, setLoadingDetail] = useState(false)
 
-  const totalPendiente = cxp.reduce((s, c) => s + Number(c.saldo_pendiente || 0), 0)
-  const totalVencido = cxp.reduce((s, c) => s + Number(c.monto_vencido || 0), 0)
-  const provConVencidos = cxp.filter(c => c.facturas_vencidas > 0).length
+  const [vistaCorte, setVistaCorte] = useState('corte') // 'corte' = desde 1-sep · 'todo' = incluye saldo inicial
+  const suma = (k) => cxp.reduce((s, c) => s + Number(c[k] || 0), 0)
+  const totalPendiente = suma('saldo_pendiente')
+  const totalDesdeCorte = suma('saldo_desde_corte')
+  const totalInicial = suma('saldo_inicial')
+  const totalNC = suma('notas_credito')
+  const totalVencido = suma('monto_vencido')
+  const totalVencidoCorte = suma('monto_vencido_desde_corte')
+  const soloCorte = vistaCorte === 'corte'
+  const lista = (soloCorte ? cxp.filter(c => Math.abs(Number(c.saldo_desde_corte || 0)) > 0.005) : cxp)
+    .slice().sort((a, b) => Number(soloCorte ? b.saldo_desde_corte : b.saldo_pendiente) - Number(soloCorte ? a.saldo_desde_corte : a.saldo_pendiente))
+  const provConVencidos = lista.filter(c => Number(soloCorte ? c.monto_vencido_desde_corte : c.monto_vencido) > 0).length
 
+  const traerDetalle = async (provNombre) => {
+    let q = db.from('v_cxp_facturas')
+      .select('id, numero_control, monto_total, total_pagado, pago_manual, saldo, estado_pago, fecha_emision, fecha_vencimiento, vencimiento_estimado, es_nota_credito, es_saldo_inicial, estado_recepcion, recepcion_fecha, recepcion_sucursal')
+      .eq('proveedor_nombre', provNombre)
+      .order('fecha_emision', { ascending: true })
+      .limit(200)
+    if (soloCorte) q = q.eq('es_saldo_inicial', false)
+    const { data } = await q
+    setDetalle(data || [])
+  }
   const loadDetalle = async (provNombre) => {
     if (expandedProv === provNombre) { setExpandedProv(null); return }
     setExpandedProv(provNombre)
+    setPagando(null)
     setLoadingDetail(true)
-    const { data } = await db.from('compras_dte')
-      .select('id, numero_control, monto_total, total_pagado, estado_pago, fecha_emision, fecha_vencimiento')
-      .eq('proveedor_nombre', provNombre)
-      .neq('estado_pago', 'pagado')
-      .order('fecha_emision', { ascending: true })
-      .limit(100)
-    setDetalle(data || [])
+    await traerDetalle(provNombre)
     setLoadingDetail(false)
   }
+  const recargarDetalle = () => expandedProv && traerDetalle(expandedProv)
 
   const agingBucket = (d) => {
     const diff = daysDiff(d)
@@ -686,28 +885,51 @@ function CuentasPorPagar({ cxp, onRefresh }) {
 
   return (
     <div>
+      {/* Corte: desde el 1-sep la deuda se lleva exacta (comprobantes WhatsApp + banco). Lo anterior es saldo inicial por revisar. */}
+      <div style={{ display: 'flex', gap: 6, marginBottom: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        {[['corte', 'Desde 1-sep (exacta)'], ['todo', 'Todo (con saldo inicial)']].map(([k, l]) => (
+          <button key={k} onClick={() => { setVistaCorte(k); setExpandedProv(null) }} style={{
+            padding: '5px 12px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+            border: vistaCorte === k ? '2px solid #60a5fa' : '1px solid #444',
+            background: vistaCorte === k ? 'rgba(96,165,250,0.12)' : 'transparent',
+            color: vistaCorte === k ? '#60a5fa' : '#aaa',
+          }}>{l}</button>
+        ))}
+        <InfoTip text="Desde el 1 de septiembre de 2026 los pagos se registran completos (comprobantes de WhatsApp + estado de cuenta BAC), así que esa deuda es exacta. Lo emitido antes y aún pendiente es 'saldo inicial por revisar': puede estar pagado sin documento." />
+      </div>
+
       {/* KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
         <div className="card" style={{ padding: 14, textAlign: 'center' }}>
-          <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>Total por pagar <InfoTip text="Suma de todas las facturas (DTE) de proveedores que aún están sin pagar." /></div>
-          <div style={{ fontSize: 20, fontWeight: 800, color: '#60a5fa' }}>{fmt(totalPendiente)}</div>
+          <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>Deuda desde 1-sep <InfoTip text="Saldo de facturas emitidas desde el 1-sep-2026, neto de notas de crédito y sin facturas invalidadas. Es el número confiable." /></div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#60a5fa' }}>{fmt(totalDesdeCorte)}</div>
+          <div style={{ fontSize: 10, color: '#ef4444' }}>{fmt(totalVencidoCorte)} vencido</div>
         </div>
         <div className="card" style={{ padding: 14, textAlign: 'center' }}>
-          <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>Monto vencido <InfoTip text="De lo pendiente, cuánto ya pasó su fecha de vencimiento del crédito con el proveedor." /></div>
-          <div style={{ fontSize: 20, fontWeight: 800, color: '#ef4444' }}>{fmt(totalVencido)}</div>
+          <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>Saldo inicial por revisar <InfoTip text="Facturas emitidas antes del 1-sep que figuran con saldo. Muchas pueden estar pagadas sin que el pago se haya registrado: hay que revisarlas una vez." /></div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#fbbf24' }}>{fmt(totalInicial)}</div>
         </div>
         <div className="card" style={{ padding: 14, textAlign: 'center' }}>
-          <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>Proveedores <InfoTip text="Proveedores con saldo pendiente. El ⚠️ marca los que ya tienen facturas vencidas." /></div>
+          <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>Total por pagar <InfoTip text="Desde 1-sep + saldo inicial, ya restadas las notas de crédito." /></div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#ddd' }}>{fmt(totalPendiente)}</div>
+          <div style={{ fontSize: 10, color: '#888' }}>{fmt(totalVencido)} vencido · NC {fmt(totalNC)}</div>
+        </div>
+        <div className="card" style={{ padding: 14, textAlign: 'center' }}>
+          <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>Proveedores <InfoTip text="Proveedores con saldo en la vista elegida. El ⚠️ marca los que tienen facturas vencidas." /></div>
           <div style={{ fontSize: 20, fontWeight: 800, color: '#fbbf24' }}>
-            {provConVencidos > 0 ? `${provConVencidos} ⚠️` : cxp.length}
+            {provConVencidos > 0 ? `${provConVencidos} ⚠️` : lista.length}
           </div>
-          <div style={{ fontSize: 10, color: '#888' }}>{cxp.length} con saldo</div>
+          <div style={{ fontSize: 10, color: '#888' }}>{lista.length} con saldo</div>
         </div>
       </div>
 
+      <DiagnosticoCxP />
+
       {/* Supplier list */}
-      {cxp.map(c => {
-        const vencido = Number(c.monto_vencido) > 0
+      {lista.map(c => {
+        const saldoVista = soloCorte ? c.saldo_desde_corte : c.saldo_pendiente
+        const vencidoVista = soloCorte ? c.monto_vencido_desde_corte : c.monto_vencido
+        const vencido = Number(vencidoVista) > 0
         const isExpanded = expandedProv === c.proveedor_nombre
         return (
           <div key={c.proveedor_nombre} className="card" style={{
@@ -721,21 +943,27 @@ function CuentasPorPagar({ cxp, onRefresh }) {
               <div>
                 <div style={{ fontWeight: 700, fontSize: 14 }}>{c.proveedor_nombre}</div>
                 <div style={{ fontSize: 11, color: '#888', marginTop: 2 }}>
-                  {c.facturas_pendientes} factura{c.facturas_pendientes > 1 ? 's' : ''} ·
+                  {soloCorte ? c.facturas_desde_corte : c.facturas_pendientes} factura{(soloCorte ? c.facturas_desde_corte : c.facturas_pendientes) > 1 ? 's' : ''} ·
                   {c.proximo_vencimiento ? ` Próx: ${fmtDate(c.proximo_vencimiento)}` : ' Sin plazo'}
-                  {c.facturas_vencidas > 0 && (
+                  {Number(c.facturas_sin_recepcion) > 0 && (
+                    <span style={{ color: '#f97316' }}> · {c.facturas_sin_recepcion} sin recepción</span>
+                  )}
+                  {!soloCorte && c.facturas_vencidas > 0 && (
                     <span style={{ color: '#ef4444', fontWeight: 700 }}> · {c.facturas_vencidas} vencida{c.facturas_vencidas > 1 ? 's' : ''}</span>
                   )}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: vencido ? '#ef4444' : '#60a5fa' }}>
-                  {fmt(c.saldo_pendiente)}
+                  {fmt(saldoVista)}
                 </div>
                 {vencido && (
                   <div style={{ fontSize: 11, color: '#ef4444' }}>
-                    {fmt(c.monto_vencido)} vencido
+                    {fmt(vencidoVista)} vencido
                   </div>
+                )}
+                {!soloCorte && Number(c.saldo_inicial) > 0.005 && (
+                  <div style={{ fontSize: 10, color: '#fbbf24' }}>{fmt(c.saldo_inicial)} saldo inicial</div>
                 )}
               </div>
             </div>
@@ -749,37 +977,58 @@ function CuentasPorPagar({ cxp, onRefresh }) {
                   <div style={{ textAlign: 'center', padding: 12, color: '#888' }}>Sin facturas pendientes</div>
                 ) : (
                   <div style={{ fontSize: 12 }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 70px 80px 80px 90px', gap: 4, fontWeight: 700, color: '#888', marginBottom: 6, padding: '0 4px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 70px 80px 80px 90px 105px 72px', gap: 4, fontWeight: 700, color: '#888', marginBottom: 6, padding: '0 4px' }}>
                       <span>Control</span>
                       <span>Emitida</span>
                       <span style={{ textAlign: 'right' }}>Total</span>
                       <span style={{ textAlign: 'right' }}>Pagado</span>
                       <span style={{ textAlign: 'right' }}>Vence</span>
+                      <span style={{ textAlign: 'right' }}>Recepción CM <InfoTip text="✅ recibida en Casa Matriz (fecha) · ❓ el cruce propone una recepción sin confirmar · 🧾 cruzada con un gasto de caja de sucursal (no pasa por Casa Matriz) · ❌ sin recepción en el ERP." /></span>
+                      <span />
                     </div>
                     {detalle.map(d => {
                       const aging = agingBucket(d.fecha_vencimiento)
-                      const saldo = Number(d.monto_total) - Number(d.total_pagado || 0)
+                      const nc = d.es_nota_credito
                       return (
-                        <div key={d.id} style={{
-                          display: 'grid', gridTemplateColumns: '1fr 70px 80px 80px 90px', gap: 4,
+                        <div key={d.id}>
+                        <div style={{
+                          display: 'grid', gridTemplateColumns: '1fr 70px 80px 80px 90px 105px 72px', gap: 4,
                           padding: '4px', borderBottom: '1px solid #222', alignItems: 'center',
                         }}>
                           <span style={{ color: '#ddd', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {d.numero_control?.slice(-12) || '—'}
+                            {nc && <span style={{ marginLeft: 4, fontSize: 10, color: '#4ade80' }}>NC</span>}
+                            {d.es_saldo_inicial && <span style={{ marginLeft: 4, fontSize: 10, color: '#fbbf24' }}>inicial</span>}
+                            {Number(d.pago_manual) > 0 && <span title="Pagado sin comprobante (marcado a mano)" style={{ marginLeft: 4, fontSize: 10, color: '#f97316' }}>manual</span>}
                           </span>
                           <span style={{ color: '#aaa' }}>{fmtDate(d.fecha_emision)?.slice(0, 6)}</span>
                           <span style={{ textAlign: 'right', color: '#ddd' }}>{fmt(d.monto_total)}</span>
                           <span style={{ textAlign: 'right', color: Number(d.total_pagado) > 0 ? '#4ade80' : '#555' }}>
                             {Number(d.total_pagado) > 0 ? fmt(d.total_pagado) : '—'}
                           </span>
-                          <span style={{ textAlign: 'right', color: aging.color, fontWeight: 600, fontSize: 11 }}>
-                            {d.fecha_vencimiento ? aging.label : '—'}
+                          <span title={d.vencimiento_estimado ? 'El DTE no trae vencimiento: se estima emisión + 30 días' : ''} style={{ textAlign: 'right', color: aging.color, fontWeight: 600, fontSize: 11 }}>
+                            {d.fecha_vencimiento ? aging.label + (d.vencimiento_estimado ? '*' : '') : '—'}
                           </span>
+                          <RecepcionCelda d={d} />
+                          <span style={{ textAlign: 'right' }}>
+                            {!nc && Number(d.saldo) > 0.005 && pagando !== d.id && (
+                              <button onClick={() => setPagando(d.id)} style={{
+                                padding: '3px 8px', borderRadius: 6, border: '1px solid #4ade80', background: 'transparent',
+                                color: '#4ade80', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                              }}>💵 Pagar</button>
+                            )}
+                          </span>
+                        </div>
+                        {pagando === d.id && (
+                          <MarcarPagado factura={d} user={user}
+                            onCancel={() => setPagando(null)}
+                            onDone={() => { setPagando(null); recargarDetalle(); onRefresh?.(true) }} />
+                        )}
                         </div>
                       )
                     })}
                     <div style={{ marginTop: 6, textAlign: 'right', fontWeight: 700, color: '#60a5fa', padding: '0 4px' }}>
-                      Saldo: {fmt(detalle.reduce((s, d) => s + Number(d.monto_total) - Number(d.total_pagado || 0), 0))}
+                      Saldo: {fmt(detalle.reduce((s, d) => s + (d.es_nota_credito ? -1 : 1) * Number(d.saldo || 0), 0))}
                     </div>
                   </div>
                 )}
@@ -1041,8 +1290,9 @@ export default function PagosProveedorView({ user }) {
   const [proveedores, setProveedores] = useState([])
   const [loading, setLoading] = useState(true)
 
-  const loadData = useCallback(async () => {
-    setLoading(true)
+  // silencioso = refrescar sin pasar la pestaña a «Cargando…» (así no se cierra el proveedor abierto)
+  const loadData = useCallback(async (silencioso = false) => {
+    if (silencioso !== true) setLoading(true)
     try {
       // Pagos with their applications
       const { data: pagosData } = await db.from('pagos_proveedor')
@@ -1051,9 +1301,9 @@ export default function PagosProveedorView({ user }) {
         .limit(200)
       setPagos(pagosData || [])
 
-      // CxP materialized view
+      // CxP en vivo (vista normal desde 3-dic; ya no hay foto que refrescar)
       const { data: cxpData } = await db.from('v_cuentas_por_pagar')
-        .select('proveedor_nombre,saldo_pendiente,facturas_pendientes,facturas_vencidas,monto_vencido,proximo_vencimiento')
+        .select('proveedor_nombre,saldo_pendiente,facturas_pendientes,facturas_vencidas,monto_vencido,proximo_vencimiento,saldo_desde_corte,saldo_inicial,notas_credito,facturas_desde_corte,monto_vencido_desde_corte,facturas_sin_recepcion,monto_sin_recepcion')
         .order('saldo_pendiente', { ascending: false })
       setCxp(cxpData || [])
 
@@ -1132,7 +1382,7 @@ export default function PagosProveedorView({ user }) {
         <>
           {tab === 'subir' && <SubirPagos user={user} proveedores={proveedores} onSaved={loadData} />}
           {tab === 'pendientes' && <PendientesConciliar pagos={pagos} onRefresh={loadData} />}
-          {tab === 'cxp' && <CuentasPorPagar cxp={cxp} onRefresh={loadData} />}
+          {tab === 'cxp' && <CuentasPorPagar cxp={cxp} onRefresh={loadData} user={user} />}
           {tab === 'historial' && <HistorialPagos pagos={pagos} onRefresh={loadData} />}
         </>
       )}
