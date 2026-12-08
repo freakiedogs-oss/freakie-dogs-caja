@@ -757,7 +757,86 @@ function RecepcionCelda({ d }) {
   )
 }
 
-function CuentasPorPagar({ cxp, onRefresh }) {
+// Marcar pagada una factura (total o abono) desde Cuentas x Pagar. Va por la RPC cxp_marcar_pagado:
+// crea pagos_proveedor + aplicación y el trigger de la fórmula única recalcula la factura. Se deshace
+// borrando el pago en la pestaña Historial.
+function MarcarPagado({ factura, user, onCancel, onDone }) {
+  const toast = useToast()
+  const [metodo, setMetodo] = useState('transferencia')
+  const [monto, setMonto] = useState(Number(factura.saldo).toFixed(2))
+  // fecha de El Salvador (UTC-6): today() usa UTC y después de las 6 pm daría mañana
+  const [fecha, setFecha] = useState(() => new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10))
+  const [referencia, setReferencia] = useState('')
+  const [notas, setNotas] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  const saldo = Number(factura.saldo)
+  const m = parseFloat(monto)
+  const montoOk = m > 0 && m <= saldo + 0.01
+
+  const guardar = async () => {
+    if (!montoOk) return
+    setGuardando(true)
+    const { data, error } = await db.rpc('cxp_marcar_pagado', {
+      p_quien: user?.id, p_dte: factura.id, p_metodo: metodo, p_fecha: fecha,
+      p_monto: m, p_referencia: referencia || null, p_notas: notas || null,
+    })
+    setGuardando(false)
+    if (error) { toast.error(error.message); return }
+    toast.success(data?.estado_pago === 'pagado'
+      ? `Factura pagada (${metodo})`
+      : `Abono de ${fmt(data?.monto)} registrado (${metodo})`)
+    onDone()
+  }
+
+  const btn = (k, l) => (
+    <button key={k} onClick={() => setMetodo(k)} style={{
+      padding: '5px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+      border: metodo === k ? '2px solid #4ade80' : '1px solid #444',
+      background: metodo === k ? 'rgba(74,222,128,0.12)' : 'transparent',
+      color: metodo === k ? '#4ade80' : '#aaa',
+    }}>{l}</button>
+  )
+  const input = { background: '#111', border: '1px solid #444', borderRadius: 6, color: '#ddd', padding: '5px 8px', fontSize: 12 }
+
+  return (
+    <div style={{ margin: '4px 0 8px', padding: 10, borderRadius: 8, border: '1px solid #4ade8055', background: 'rgba(74,222,128,0.05)' }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+        <span style={{ fontSize: 12, color: '#aaa' }}>¿Cómo se pagó?</span>
+        {btn('transferencia', '🏦 Transferencia')}
+        {btn('efectivo', '💵 Efectivo')}
+        {btn('cheque', '🧾 Cheque')}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <label style={{ fontSize: 11, color: '#888' }}>Monto
+          <input type="number" step="0.01" value={monto} onChange={e => setMonto(e.target.value)} style={{ ...input, width: 100, marginLeft: 4 }} />
+        </label>
+        <label style={{ fontSize: 11, color: '#888' }}>Fecha
+          <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} style={{ ...input, marginLeft: 4 }} />
+        </label>
+        {metodo !== 'efectivo' && (
+          <input placeholder={metodo === 'cheque' ? 'N° de cheque' : 'N° comprobante BAC'} value={referencia}
+            onChange={e => setReferencia(e.target.value)} style={{ ...input, width: 150 }} />
+        )}
+        <input placeholder="Nota (opcional)" value={notas} onChange={e => setNotas(e.target.value)} style={{ ...input, flex: 1, minWidth: 120 }} />
+      </div>
+      <div style={{ fontSize: 11, color: montoOk ? '#888' : '#ef4444', marginTop: 6 }}>
+        {montoOk
+          ? (m < saldo - 0.005 ? `Abono parcial: queda ${fmt(saldo - m)} por pagar` : 'Queda pagada completa')
+          : `El monto tiene que ser mayor que 0 y no más que el saldo (${fmt(saldo)})`}
+      </div>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
+        <button onClick={onCancel} disabled={guardando} style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #444', background: 'transparent', color: '#aaa', fontSize: 12, cursor: 'pointer' }}>Cancelar</button>
+        <button onClick={guardar} disabled={!montoOk || guardando} style={{
+          padding: '6px 14px', borderRadius: 6, border: 'none', background: montoOk ? '#16a34a' : '#333',
+          color: '#fff', fontSize: 12, fontWeight: 700, cursor: montoOk ? 'pointer' : 'not-allowed',
+        }}>{guardando ? 'Guardando…' : 'Registrar pago'}</button>
+      </div>
+    </div>
+  )
+}
+
+function CuentasPorPagar({ cxp, onRefresh, user }) {
+  const [pagando, setPagando] = useState(null)
   const [expandedProv, setExpandedProv] = useState(null)
   const [detalle, setDetalle] = useState([])
   const [loadingDetail, setLoadingDetail] = useState(false)
@@ -775,10 +854,7 @@ function CuentasPorPagar({ cxp, onRefresh }) {
     .slice().sort((a, b) => Number(soloCorte ? b.saldo_desde_corte : b.saldo_pendiente) - Number(soloCorte ? a.saldo_desde_corte : a.saldo_pendiente))
   const provConVencidos = lista.filter(c => Number(soloCorte ? c.monto_vencido_desde_corte : c.monto_vencido) > 0).length
 
-  const loadDetalle = async (provNombre) => {
-    if (expandedProv === provNombre) { setExpandedProv(null); return }
-    setExpandedProv(provNombre)
-    setLoadingDetail(true)
+  const traerDetalle = async (provNombre) => {
     let q = db.from('v_cxp_facturas')
       .select('id, numero_control, monto_total, total_pagado, pago_manual, saldo, estado_pago, fecha_emision, fecha_vencimiento, vencimiento_estimado, es_nota_credito, es_saldo_inicial, estado_recepcion, recepcion_fecha, recepcion_sucursal')
       .eq('proveedor_nombre', provNombre)
@@ -787,8 +863,16 @@ function CuentasPorPagar({ cxp, onRefresh }) {
     if (soloCorte) q = q.eq('es_saldo_inicial', false)
     const { data } = await q
     setDetalle(data || [])
+  }
+  const loadDetalle = async (provNombre) => {
+    if (expandedProv === provNombre) { setExpandedProv(null); return }
+    setExpandedProv(provNombre)
+    setPagando(null)
+    setLoadingDetail(true)
+    await traerDetalle(provNombre)
     setLoadingDetail(false)
   }
+  const recargarDetalle = () => expandedProv && traerDetalle(expandedProv)
 
   const agingBucket = (d) => {
     const diff = daysDiff(d)
@@ -864,7 +948,7 @@ function CuentasPorPagar({ cxp, onRefresh }) {
                   {Number(c.facturas_sin_recepcion) > 0 && (
                     <span style={{ color: '#f97316' }}> · {c.facturas_sin_recepcion} sin recepción</span>
                   )}
-                  {c.facturas_vencidas > 0 && (
+                  {!soloCorte && c.facturas_vencidas > 0 && (
                     <span style={{ color: '#ef4444', fontWeight: 700 }}> · {c.facturas_vencidas} vencida{c.facturas_vencidas > 1 ? 's' : ''}</span>
                   )}
                 </div>
@@ -893,20 +977,22 @@ function CuentasPorPagar({ cxp, onRefresh }) {
                   <div style={{ textAlign: 'center', padding: 12, color: '#888' }}>Sin facturas pendientes</div>
                 ) : (
                   <div style={{ fontSize: 12 }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 70px 80px 80px 90px 105px', gap: 4, fontWeight: 700, color: '#888', marginBottom: 6, padding: '0 4px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 70px 80px 80px 90px 105px 72px', gap: 4, fontWeight: 700, color: '#888', marginBottom: 6, padding: '0 4px' }}>
                       <span>Control</span>
                       <span>Emitida</span>
                       <span style={{ textAlign: 'right' }}>Total</span>
                       <span style={{ textAlign: 'right' }}>Pagado</span>
                       <span style={{ textAlign: 'right' }}>Vence</span>
                       <span style={{ textAlign: 'right' }}>Recepción CM <InfoTip text="✅ recibida en Casa Matriz (fecha) · ❓ el cruce propone una recepción sin confirmar · 🧾 cruzada con un gasto de caja de sucursal (no pasa por Casa Matriz) · ❌ sin recepción en el ERP." /></span>
+                      <span />
                     </div>
                     {detalle.map(d => {
                       const aging = agingBucket(d.fecha_vencimiento)
                       const nc = d.es_nota_credito
                       return (
-                        <div key={d.id} style={{
-                          display: 'grid', gridTemplateColumns: '1fr 70px 80px 80px 90px 105px', gap: 4,
+                        <div key={d.id}>
+                        <div style={{
+                          display: 'grid', gridTemplateColumns: '1fr 70px 80px 80px 90px 105px 72px', gap: 4,
                           padding: '4px', borderBottom: '1px solid #222', alignItems: 'center',
                         }}>
                           <span style={{ color: '#ddd', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -924,6 +1010,20 @@ function CuentasPorPagar({ cxp, onRefresh }) {
                             {d.fecha_vencimiento ? aging.label + (d.vencimiento_estimado ? '*' : '') : '—'}
                           </span>
                           <RecepcionCelda d={d} />
+                          <span style={{ textAlign: 'right' }}>
+                            {!nc && Number(d.saldo) > 0.005 && pagando !== d.id && (
+                              <button onClick={() => setPagando(d.id)} style={{
+                                padding: '3px 8px', borderRadius: 6, border: '1px solid #4ade80', background: 'transparent',
+                                color: '#4ade80', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                              }}>💵 Pagar</button>
+                            )}
+                          </span>
+                        </div>
+                        {pagando === d.id && (
+                          <MarcarPagado factura={d} user={user}
+                            onCancel={() => setPagando(null)}
+                            onDone={() => { setPagando(null); recargarDetalle(); onRefresh?.(true) }} />
+                        )}
                         </div>
                       )
                     })}
@@ -1190,8 +1290,9 @@ export default function PagosProveedorView({ user }) {
   const [proveedores, setProveedores] = useState([])
   const [loading, setLoading] = useState(true)
 
-  const loadData = useCallback(async () => {
-    setLoading(true)
+  // silencioso = refrescar sin pasar la pestaña a «Cargando…» (así no se cierra el proveedor abierto)
+  const loadData = useCallback(async (silencioso = false) => {
+    if (silencioso !== true) setLoading(true)
     try {
       // Pagos with their applications
       const { data: pagosData } = await db.from('pagos_proveedor')
@@ -1281,7 +1382,7 @@ export default function PagosProveedorView({ user }) {
         <>
           {tab === 'subir' && <SubirPagos user={user} proveedores={proveedores} onSaved={loadData} />}
           {tab === 'pendientes' && <PendientesConciliar pagos={pagos} onRefresh={loadData} />}
-          {tab === 'cxp' && <CuentasPorPagar cxp={cxp} onRefresh={loadData} />}
+          {tab === 'cxp' && <CuentasPorPagar cxp={cxp} onRefresh={loadData} user={user} />}
           {tab === 'historial' && <HistorialPagos pagos={pagos} onRefresh={loadData} />}
         </>
       )}
