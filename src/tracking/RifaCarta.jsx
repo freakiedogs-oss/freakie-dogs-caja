@@ -38,6 +38,41 @@ const CSS = `
 `
 const fmt = (n) => `$${Number(n || 0).toFixed(2)}`
 
+// 7-dic-2026: el 42% de los que participaban no llenaba la carta (no bajaban
+// hasta ella). Aviso arriba, bajo el estado del pedido, que lleva a la carta.
+// Se esconde solo cuando la carta se envía (evento 'rifa-enviada').
+const CSS_AVISO = `
+.rc-aviso{display:flex;align-items:center;gap:10px;width:calc(100% - 24px);margin:10px 12px 0;padding:10px 12px;border:2px solid #C8102E;border-radius:14px;background:#FAE8CA;color:#14532d;font-family:inherit;text-align:left;cursor:pointer;animation:rc-late 2.4s ease-in-out infinite}
+.rc-aviso img{width:42px;flex:none}
+.rc-aviso b{display:block;font-size:14.5px;color:#C8102E}
+.rc-aviso span{font-size:12.5px}
+.rc-aviso i{margin-left:auto;font-style:normal;background:#C8102E;color:#fff;font-weight:900;font-size:12.5px;padding:7px 10px;border-radius:10px;white-space:nowrap}
+@keyframes rc-late{50%{transform:scale(1.02)}}
+@media (prefers-reduced-motion: reduce){.rc-aviso{animation:none}}
+`
+export function RifaAviso({ token, onIr }) {
+  const [ver, setVer] = useState(false)
+  useEffect(() => {
+    if (!token) return
+    let vivo = true
+    db.rpc('rifa_estado', { p_token: token }).then(({ data }) => {
+      if (vivo && data?.participa && !data?.numero) setVer(true)
+    }, () => {})
+    const ok = () => setVer(false)
+    window.addEventListener('rifa-enviada', ok)
+    return () => { vivo = false; window.removeEventListener('rifa-enviada', ok) }
+  }, [token])
+  if (!ver) return null
+  return (<>
+    <style>{CSS_AVISO}</style>
+    <button className="rc-aviso" onClick={onIr}>
+      <img src="/rifa/sello.webp" alt="" />
+      <div><b>¡Tu pedido participa por el PS5! 🎮</b><span>Llená tu carta a Santa para recibir tu cupón</span></div>
+      <i>Llenar ↓</i>
+    </button>
+  </>)
+}
+
 export default function RifaCarta({ token }) {
   const [e, setE] = useState(null)
   const [nombre, setNombre] = useState('')
@@ -87,6 +122,7 @@ export default function RifaCarta({ token }) {
     setEnviando(false)
     if (error) { setErr(error.message || 'No se pudo enviar, intentá de nuevo'); return }
     setE({ ...e, numero: data?.numero })
+    try { window.dispatchEvent(new Event('rifa-enviada')) } catch { /* noop */ }
   }
   const ponDui = (v) => {
     const n = v.replace(/\D/g, '').slice(0, 9)
