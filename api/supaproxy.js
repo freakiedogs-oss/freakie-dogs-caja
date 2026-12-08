@@ -49,6 +49,11 @@ const FINANZAS_OBJETOS = new Set([
   // 1-dic-2026: comparativo de ventas del Dashboard Financiero. Lee
   // `v_pos_ventas_diario`, cerrada a la llave pública.
   'fn_ventas_comparativo_igualado',
+  // 8-dic-2026: diagnóstico de CxP en Pagos & CxP → Cuentas x Pagar. Cerradas
+  // a anon: la primera lee `bank_comprobantes` (gate de banco), la segunda es
+  // un resumen de `compras_dte.pago_manual`.
+  'v_ingesta_revisar_causa',
+  'v_cxp_pago_manual_resumen',
 ]);
 
 // Ojo: `staff_login` (torre de delivery) emite sesiones para roles que NO

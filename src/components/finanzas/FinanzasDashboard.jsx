@@ -1645,6 +1645,18 @@ function TabEstadoResultados({ months2026, data2026, conIva }) {
 
 function TabBalance({ months2026 }) {
   const allMonths = buildAllMonths(months2026)
+  // 2100 Proveedores por Pagar: deuda real en vivo (v_cuentas_por_pagar), no un % de los costos.
+  const [cxpVivo, setCxpVivo] = useState(null)
+  useEffect(() => {
+    let vivo = true
+    dbFin.from('v_cuentas_por_pagar').select('saldo_pendiente,saldo_desde_corte,saldo_inicial').then(({ data, error }) => {
+      if (!vivo || error || !data) return
+      const s = k => data.reduce((t, r) => t + Number(r[k] || 0), 0)
+      setCxpVivo({ total: s('saldo_pendiente'), corte: s('saldo_desde_corte'), inicial: s('saldo_inicial') })
+    })
+    return () => { vivo = false }
+  }, [])
+  const enMiles = n => '$' + Math.round(n / 1000).toLocaleString('en-US') + 'K'
   const totals = {}
   const keys = ['ventas', 'costo_comida', 'insumo_venta', 'limpieza', 'costo_fijo', 'gastos_operativos', 'gastos_logisticos', 'gasto_financiero', 'planilla_legal', 'impuestos']
   keys.forEach(k => { totals[k] = allMonths.reduce((s, m) => s + (m[k] || 0), 0) })
@@ -1664,7 +1676,11 @@ function TabBalance({ months2026 }) {
       { cuenta: '1400 — Activo Fijo', debito: allMonths.reduce((s, m) => s + (HIST_PIV['Activo Fijo']?.[HIST_MONTHS.indexOf(m.label)] || 0), 0) || 15000, credito: 0, nota: 'Equipo, mobiliario' },
     ]},
     { grupo: 'PASIVO', items: [
-      { cuenta: '2100 — Proveedores por Pagar', debito: 0, credito: totalCostos * 0.22, nota: 'CxP proveedores' },
+      { cuenta: '2100 — Proveedores por Pagar', debito: 0,
+        credito: cxpVivo ? cxpVivo.total : 0,
+        nota: cxpVivo
+          ? 'En vivo hoy (Pagos & CxP): ' + enMiles(cxpVivo.corte) + ' desde 1-sep + ' + enMiles(cxpVivo.inicial) + ' saldo inicial por revisar'
+          : 'Cargando CxP en vivo…' },
       { cuenta: '2200 — Préstamos Bancarios', debito: 0, credito: 454000, nota: 'Optima + Caja de Crédito + otros' },
       { cuenta: '2300 — Impuestos por Pagar', debito: 0, credito: totals.impuestos, nota: 'IVA + ISR + retenciones' },
       { cuenta: '2400 — Planilla por Pagar', debito: 0, credito: totalPlanilla * 0.08, nota: 'ISSS + AFP pendiente' },
