@@ -161,6 +161,9 @@ async function copiar(texto, mensaje, show) {
 // Las 4 etapas que Karina opera
 const COLS = [
   { k: 'recibida',   t: 'Por cobrar',  ic: '💰', col: c.yellow, ayuda: 'Cobrá por WhatsApp y confirmá' },
+  // 8-dic-2026: confirmado pero el motorista todavía no está a la distancia justa.
+  // Pasa solo a «En cocina» cuando el KDS dice «ya» (delivery_registrar_tiempos_tick).
+  { k: 'espera',     t: 'Espera motorista', ic: '⏳', col: '#a78bfa', ayuda: 'Confirmados; pasan solos a cocina cuando el motorista se acerca' },
   { k: 'preparando', t: 'En cocina',   ic: '👨‍🍳', col: c.blue,   ayuda: 'Pagados, cocinándose' },
   { k: 'lista',      t: 'Por asignar', ic: '🛵', col: c.green,  ayuda: 'Listos, esperando motorista' },
   { k: 'en_camino',  t: 'En ruta',     ic: '🚗', col: c.orange, ayuda: 'Ya salieron' },
@@ -546,6 +549,8 @@ export default function TabPedidos({ show = () => {} }) {
   const trasladar = async (p) => {
     const destino = trasSel[p.id];
     if (!destino) return;
+    // 8-dic-2026: motivo obligatorio (para saber si el traslado fue por la tienda o por la torre)
+    if (!(trasMotivo[p.id] || '').trim()) { show('⚠️ Escribí el motivo del traslado'); return; }
     const nombreDestino = sucursales.find(s => s.id === destino)?.nombre || 'la otra sucursal';
     setOcupado(p.id);
     try {
@@ -749,7 +754,9 @@ export default function TabPedidos({ show = () => {} }) {
   // El retiro IMPAGO sí se queda: ese hay que cobrarlo.
   const esRetiroPagado = (p) => p.tipo === 'para_llevar' && p.pagado_online;
   const esProgramado = (p) => !!p.programado_para && ['recibida', 'programado'].includes(p.estado);
-  const porEstado = (k) => pedidos.filter(p => p.estado === k && !esRetiroPagado(p) && !esProgramado(p));
+  const porEstado = (k) => k === 'espera'
+    ? pedidos.filter(p => p.espera_motorista && !esRetiroPagado(p) && !esProgramado(p))
+    : pedidos.filter(p => p.estado === k && !(k === 'preparando' && p.espera_motorista) && !esRetiroPagado(p) && !esProgramado(p));
   const programados = pedidos.filter(esProgramado).sort((a, b) => new Date(a.programado_para) - new Date(b.programado_para));
   const retirosPagados = pedidos.filter(esRetiroPagado);
   const totalCol = (k) => porEstado(k).reduce((s, p) => s + Number(p.total || 0), 0);
@@ -831,10 +838,11 @@ export default function TabPedidos({ show = () => {} }) {
       ) : esCompu ? (
         /* ── Computadora: 4 columnas ── */
         <div style={{ display: 'grid', alignItems: 'start', gap: 12,
-                      gridTemplateColumns: cocinaAbierta ? 'repeat(4, minmax(0,1fr))' : '1fr 52px 1fr 1fr' }}>
+                      gridTemplateColumns: cocinaAbierta ? 'repeat(5, minmax(0,1fr))' : '1fr 52px 52px 1fr 1fr' }}>
           {COLS.map(col => {
             const lista = porEstado(col.k);
-            const esCocina = col.k === 'preparando';
+            // «Espera motorista» y «En cocina» son de consulta: se pliegan juntas
+            const esCocina = col.k === 'preparando' || col.k === 'espera';
             const plegada = esCocina && !cocinaAbierta;
 
             // Columna de cocina plegada: barra angosta que solo muestra cuántos hay
@@ -1550,7 +1558,7 @@ function Tarjeta({ p, col, compacta, ocupado, confirmar, asignar, sucursalDe, su
               </select>
               <input value={trasMotivo[p.id] || ''}
                      onChange={e => setTrasMotivo(t => ({ ...t, [p.id]: e.target.value }))}
-                     placeholder="¿Por qué se mueve? (opcional)"
+                     placeholder="¿Por qué se mueve? (obligatorio)"
                      style={{ ...sel, width: '100%', marginBottom: 6 }} />
               <div style={{ fontSize: 10.5, color: c.dim, marginBottom: 6, lineHeight: 1.35 }}>
                 A la sucursal de origen le va a aparecer la pregunta de si ya lo

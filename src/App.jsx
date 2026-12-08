@@ -21,6 +21,7 @@ const AdminView          = lazy(() => import('./components/admin/AdminView'))
 const IncidentesDash     = lazy(() => import('./components/admin/IncidentesDash'))
 const CancelacionesView  = lazy(() => import('./components/admin/CancelacionesView'))
 const ResultadosDeliveryView = lazy(() => import('./components/delivery/ResultadosDeliveryView'))
+const KpiGerentesView    = lazy(() => import('./components/delivery/KpiGerentesView'))
 const VentasFreakies     = lazy(() => import('./components/dashboard/VentasFreakies'))
 const KpisVentaDashboard = lazy(() => import('./components/dashboard/KpisVentaDashboard'))
 const ConsumoVentaDashboard = lazy(() => import('./components/dashboard/ConsumoVentaDashboard'))
@@ -401,6 +402,8 @@ export default function App() {
         return <CancelacionesView user={user} onNavigate={handleNavigate} />
       case 'resultados-delivery':
         return <ResultadosDeliveryView user={user} />
+      case 'kpi-gerentes-delivery':
+        return <KpiGerentesView user={user} />
       case 'incidentes':
         return <IncidentesDash user={user} onBack={() => setScreen('home')} />
       case 'recetas':
