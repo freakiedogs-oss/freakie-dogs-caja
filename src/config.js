@@ -174,6 +174,8 @@ export const NAV_SECTIONS = [
       { key: 'incidentes', label: 'Incidentes', icon: '🚨', roles: ['gerente', 'admin'] },
       { key: 'cancelaciones', label: 'Cancelaciones', icon: '↩️', roles: ['gerente', 'ejecutivo', 'admin', 'superadmin'] },
       { key: 'resultados-delivery', label: 'Resultados Delivery', icon: '⭐', roles: ['gerente', 'ejecutivo', 'admin', 'superadmin'] },
+      // 8-dic-2026: mes de prueba (diciembre). Para que cada gerente vea su tienda, agregar 'gerente' a roles.
+      { key: 'kpi-gerentes-delivery', label: 'KPIs gerentes delivery', icon: '🏆', roles: ['ejecutivo', 'admin', 'superadmin'] },
     ],
   },
   {
