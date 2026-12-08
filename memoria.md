@@ -1,5 +1,12 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 8-Dic-2026 — 📋 Cuentas x Pagar muestra el corte, el diagnóstico y la recepción en Casa Matriz
+- **Pantalla** (Finanzas → 💰 Pagos & CxP → 📋 Cuentas x Pagar, `PagosProveedorView.jsx`): selector «Desde 1-sep (exacta)» / «Todo (con saldo inicial)»; tarjetas deuda desde corte + vencido, saldo inicial por revisar, total con NC; panel `DiagnosticoCxP` (causas de «revisar» en la ingesta y pagadas sin comprobante, vía `dbFin`); el detalle de cada proveedor lee `v_cxp_facturas` (etiquetas NC / inicial / manual, vencimiento estimado con *) y trae columna **Recepción CM**.
+- **BD:** `cxp_diagnostico_vistas` (vistas `v_ingesta_revisar_causa` y `v_cxp_pago_manual_resumen`, solo `erp_finanzas_ro`/`service_role`) y `cxp_recepcion_casa_matriz` (columnas nuevas al final de `v_cxp_facturas`: `recepcion_fecha`, `recepcion_sucursal`, `estado_recepcion`; de `v_cuentas_por_pagar`: `facturas_sin_recepcion`, `monto_sin_recepcion`; de `v_ingesta_revisar_causa`: `uploaded_by`).
+- **Ojo:** `compras_dte.cruzado` NO quiere decir recibida: también lo pone Gastos de Caja (`FinanzasGastosView`) al cruzar con un egreso de sucursal (Calleja, Vidri…). Recibida = recepción ligada (`recepcion_id` o `recepciones.compras_dte_id`); todas son de Casa Matriz. Desde 1-sep: 356 recibidas ($303.7K), 772 sin recepción ($241.3K), 451 gasto de caja, 10 por confirmar.
+- «Revisar» en la ingesta son 296: 138 de WhatsApp + 158 viejos de la vía iPhone (ago).
+- **Paso 3 (pendiente):** ligar débito BAC ↔ comprobante WhatsApp ↔ factura y aplicar lo exacto.
+
 ## 7-Dic-2026 — 💸 CxP en vivo: migraciones de pasos 1 y 2 al repo + medición
 - Las 5 migraciones aplicadas en prod del 1 al 3-dic desde otra sesión (`cxp_formula_unica_a`, `_b1`, `_b2`, `_b3`, `cxp_vista_en_vivo`) no estaban en git. Se copiaron de `supabase_migrations.schema_migrations` a `supabase/migrations/20261201b…20261203b_cxp_*.sql` (md5 igual al aplicado). La `_b2` reescribe funciones con regex y no se puede correr dos veces.
 - **Medición 7-dic:** 0 DTE fuera de la fórmula (`total_pagado = pago_manual + fuentes`). `v_cxp_facturas`: 4,047 facturas con saldo, $1,404,059 neto ($544,519 desde el corte del 1-sep + $859,541 de saldo inicial por revisar, 2,446 facturas). 3,089 DTE con `pago_manual` > 0 ($1.29M, son marcados a mano sin comprobante).
