@@ -822,7 +822,8 @@ export default function TabPedidos({ show = () => {} }) {
 
       {!verHistorial && programados.length > 0 && (
         <FranjaProgramados lista={programados} ocupado={ocupado} confirmar={confirmar} programar={programar}
-                           aCocina={programadoACocina} sucursalDe={sucursalDe} />
+                           aCocina={programadoACocina} sucursalDe={sucursalDe}
+                           sucursales={sucursales} sucSel={sucSel} setSucSel={setSucSel} />
       )}
 
       {verHistorial ? (
@@ -1090,7 +1091,9 @@ function ElegirHora({ onListo, ocupado, inicial }) {
     </div>
   );
 }
-function FranjaProgramados({ lista, ocupado, confirmar, programar, aCocina, sucursalDe }) {
+// 7-dic-2026: si el GPS cae fuera de cobertura el programado llega sin sucursal
+// y no había dónde elegirla → «Confirmar» no hacía nada. Ahora hay selector.
+function FranjaProgramados({ lista, ocupado, confirmar, programar, aCocina, sucursalDe, sucursales = [], sucSel = {}, setSucSel }) {
   const [editando, setEditando] = useState(null);
   return (
     <div style={{ marginBottom: 14, background: c.panel, border: `1px solid ${c.border}`, borderTop: '2px solid #a78bfa', borderRadius: 12, padding: '10px 12px' }}>
@@ -1120,6 +1123,13 @@ function FranjaProgramados({ lista, ocupado, confirmar, programar, aCocina, sucu
                   <div style={{ marginTop: 6, background: '#2a2208', border: '1px solid #6b5412', color: '#fde68a', borderRadius: 6, padding: '5px 7px', fontSize: 11.5 }}>
                     Falta confirmar el pedido{sucursalDe(p) ? '' : ' (y la sucursal)'} · queda guardado hasta la hora
                   </div>
+                  {setSucSel && (
+                    <select value={sucursalDe(p) || ''} onChange={e => setSucSel(s => ({ ...s, [p.id]: e.target.value }))}
+                      style={{ width: '100%', marginTop: 6, background: '#1a1a1a', color: c.text, border: `1px solid ${sucursalDe(p) ? '#444' : '#b45309'}`, borderRadius: 6, padding: '6px', fontSize: 12 }}>
+                      <option value="">— Elegí la sucursal —</option>
+                      {sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                    </select>
+                  )}
                   <button disabled={ocupado === p.id} onClick={() => confirmar(p)}
                     style={{ ...btn(c.green, '#04210f'), width: '100%', marginTop: 6, fontSize: 12 }}>
                     {ocupado === p.id ? '…' : '✅ Confirmar (queda programado)'}
