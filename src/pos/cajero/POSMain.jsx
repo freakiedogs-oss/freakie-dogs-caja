@@ -1232,7 +1232,8 @@ export default function POSMain({ user, cuentaCtx, onBack, onLogout, onReport })
             menu_id:     menuActivo?.id || null,
             estado:      'cobrada',
             ...((paymentData.peyaRef || peyaRef) ? { delivery_referencia: paymentData.peyaRef || peyaRef } : {}),
-            ...(paymentData.metodo === 'hifumi' ? { delivery_plataforma: 'hifumi', delivery_referencia: paymentData.hifumiRef } : {}),
+            // Hifumi CxC o Hifumi pagado en efectivo (9-dic-2026): igual guarda el N° de pedido
+            ...(paymentData.hifumiRef ? { delivery_plataforma: 'hifumi', delivery_referencia: paymentData.hifumiRef } : {}),
             ...(clienteNombreCtx ? { cliente_nombre: clienteNombreCtx } : {}),
             ...(esEvento && eventoId ? { evento_id: eventoId } : {}),
             subtotal:    subtotal,
@@ -1287,7 +1288,7 @@ export default function POSMain({ user, cuentaCtx, onBack, onLogout, onReport })
             estado:     'cobrada',
             ...(paymentData.metodo === 'pedidos_ya' ? { tipo: 'pedidos_ya' } : {}),
             ...(paymentData.peyaRef ? { delivery_referencia: paymentData.peyaRef } : {}),
-            ...(paymentData.metodo === 'hifumi' ? { delivery_plataforma: 'hifumi', delivery_referencia: paymentData.hifumiRef } : {}),
+            ...(paymentData.hifumiRef ? { delivery_plataforma: 'hifumi', delivery_referencia: paymentData.hifumiRef } : {}),
             subtotal,
             iva:        0,
             propina:    paymentData.propina || 0,
