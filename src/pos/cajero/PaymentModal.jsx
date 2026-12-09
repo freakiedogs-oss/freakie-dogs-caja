@@ -45,7 +45,9 @@ export default function PaymentModal({ items, total, storeCode, tipo, onConfirm,
   useEffect(() => { if (metodoInicial && !esHifumi) setMetodo(metodoInicial) }, [metodoInicial, esHifumi])
   const [hifumiId, setHifumiId] = useState(esHifumi ? (peyaRef || '') : '')
   const hifumiIdNorm = (hifumiId || '').trim().toUpperCase().replace(/^#/, '')
-  const faltaHifumiId = metodo === 'hifumi' && !hifumiIdNorm
+  // 9-dic-2026 (Cesar): en Hifumi muchos clientes pagan en efectivo al motorista y el
+  // dinero llega a la caja. El N° de pedido sigue siendo obligatorio en los dos casos.
+  const faltaHifumiId = esHifumi && !hifumiIdNorm
   // ID del pedido de PedidosYa: viene lleno si la orden nació como PeYa; si la
   // abrieron como "para llevar" y la cobran con CxC PeYa, se pide acá.
   const [peyaId, setPeyaId] = useState(peyaRef || '')
@@ -140,6 +142,7 @@ export default function PaymentModal({ items, total, storeCode, tipo, onConfirm,
     const refFinal = metodo === 'transferencia'
       ? [banco, ref].filter(Boolean).join(' — ') || null
       : metodo === 'hifumi' ? ('Hifumi #' + hifumiIdNorm)
+      : esHifumi ? ('Hifumi #' + hifumiIdNorm + ' (efectivo)')
       : ref || null
 
     const payData = {
@@ -153,7 +156,7 @@ export default function PaymentModal({ items, total, storeCode, tipo, onConfirm,
       referencia: refFinal,
       // ID de PedidosYa (solo cuando se cobra como CxC PeYa)
       peyaRef: metodo === 'pedidos_ya' ? peyaIdNorm : null,
-      hifumiRef: metodo === 'hifumi' ? hifumiIdNorm : null,
+      hifumiRef: esHifumi ? hifumiIdNorm : null,
       // Datos del cliente para DTE
       cliente: cliente ? {
         id: cliente.id,
@@ -327,13 +330,14 @@ export default function PaymentModal({ items, total, storeCode, tipo, onConfirm,
         )}
         {/* Método de pago */}
         <div className="pos-method-tabs" style={{ flexWrap: 'wrap' }}>
-          {(esHifumi ? ['hifumi'] : tipo === 'evento' ? ['link_pago','transferencia','tarjeta','efectivo','mixto'] : ['efectivo','tarjeta','link_pago','transferencia','mixto','pedidos_ya']).map(m => (
+          {(esHifumi ? ['hifumi', 'efectivo'] : tipo === 'evento' ? ['link_pago','transferencia','tarjeta','efectivo','mixto'] : ['efectivo','tarjeta','link_pago','transferencia','mixto','pedidos_ya']).map(m => (
             <button
               key={m}
               className={`pos-method-tab${metodo === m ? ' active' : ''}`}
               onClick={() => {
                 setMetodo(m)
-                if (m === 'pedidos_ya' || m === 'hifumi') { setTipoDte('ticket'); setPropina('0'); setCliente(null) }
+                // Hifumi (CxC o efectivo) sigue igual que antes en lo fiscal: ticket interno, sin DTE
+                if (m === 'pedidos_ya' || m === 'hifumi' || esHifumi) { setTipoDte('ticket'); setPropina('0'); setCliente(null) }
                 else if (tipoDte === 'ticket') { setTipoDte('factura') }
               }}
               style={{ fontSize: 12, padding: '6px 10px' }}
@@ -511,10 +515,12 @@ export default function PaymentModal({ items, total, storeCode, tipo, onConfirm,
         )}
 
         {/* CxC Hifumi: número de pedido obligatorio (con eso se cuadra la liquidación y el conteo) */}
-        {metodo === 'hifumi' && (
+        {esHifumi && (
           <div className="pos-payment-field">
             <div style={{ background: '#20141a', border: '1px solid #9d3b6b', borderRadius: 8, padding: '10px 12px', fontSize: 12, color: '#f5b8d4', marginBottom: 10 }}>
-              <b>Cuenta por Cobrar &mdash; Hifumi.</b> Se registra la venta por ${totalConProp.toFixed(2)}, pero NO entra dinero a la caja: Hifumi liquida por depósito. Sin DTE (solo ticket interno). Al cobrarla se descarga el inventario.
+              {metodo === 'hifumi'
+                ? <><b>Cuenta por Cobrar &mdash; Hifumi.</b> Se registra la venta por ${totalConProp.toFixed(2)}, pero NO entra dinero a la caja: Hifumi liquida por depósito. Sin DTE (solo ticket interno). Al cobrarla se descarga el inventario.</>
+                : <><b>Hifumi pagado en efectivo.</b> El cliente pagó en efectivo y el dinero ENTRA a la caja (cuenta en el corte como efectivo). Sin DTE (solo ticket interno), igual que Hifumi.</>}
             </div>
             <div style={{ padding: 12, background: '#141418', border: `1px solid ${faltaHifumiId ? '#f87171' : '#f472b666'}`, borderRadius: 12 }}>
               <label htmlFor="hifumi-id-cobro" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#f9a8d4', fontWeight: 700, marginBottom: 8 }}>
@@ -616,7 +622,7 @@ export default function PaymentModal({ items, total, storeCode, tipo, onConfirm,
         </div>
 
         {/* Tipo DTE — oculto para CxC PeYa y CxC Hifumi (sin DTE) */}
-        {metodo !== 'pedidos_ya' && metodo !== 'hifumi' && (
+        {metodo !== 'pedidos_ya' && metodo !== 'hifumi' && !esHifumi && (
         <div style={{ marginBottom: 12 }}>
           <label className="pos-payment-label" style={{ display: 'block', marginBottom: 6 }}>
             Documento fiscal
