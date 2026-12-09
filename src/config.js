@@ -174,6 +174,8 @@ export const NAV_SECTIONS = [
       { key: 'incidentes', label: 'Incidentes', icon: '🚨', roles: ['gerente', 'admin'] },
       { key: 'cancelaciones', label: 'Cancelaciones', icon: '↩️', roles: ['gerente', 'ejecutivo', 'admin', 'superadmin'] },
       { key: 'resultados-delivery', label: 'Resultados Delivery', icon: '⭐', roles: ['gerente', 'ejecutivo', 'admin', 'superadmin'] },
+      // 8-dic-2026: el gerente ve solo su tienda (panel con proyección del bono y qué le falta)
+      { key: 'kpi-gerentes-delivery', label: 'Bono delivery (KPIs)', icon: '🏆', roles: ['gerente', 'ejecutivo', 'admin', 'superadmin'] },
     ],
   },
   {

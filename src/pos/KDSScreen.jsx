@@ -182,7 +182,9 @@ function CuandoPreparar({ c }) {
   const st = {
     ya:     { bg: '#14532d', bd: '#22c55e', fg: '#bbf7d0', t: 'PREPARÁ YA' },
     pronto: { bg: '#422006', bd: '#f59e0b', fg: '#fde68a', t: `EMPEZÁ EN ${min} MIN` },
-    espera: { bg: '#27272a', bd: '#52525b', fg: '#d4d4d8', t: `EN ESPERA · empezá en ${min} min` },
+    // 8-dic-2026: mismo nombre que la columna de la torre. El tiempo de cocina
+    // que se le mide a la tienda corre desde que esto pasa a «PREPARÁ YA».
+    espera: { bg: '#27272a', bd: '#52525b', fg: '#d4d4d8', t: `EN ESPERA DE MOTORISTA · empezá en ${min} min` },
   }[estado]
   const quien = c.motorista ? c.motorista : 'el motorista'
   let det = ''

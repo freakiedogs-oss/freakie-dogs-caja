@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { db } from '../supabase'
 import EncuestaEntrega from './EncuestaEntrega'
-import RifaCarta from './RifaCarta'
+import RifaCarta, { RifaAviso } from './RifaCarta'
 
 // Mapa 3D (por defecto) + mapa normal de calles, con selector (19-nov-2026)
 const MapaSeguimiento = lazy(() => import('./MapaSeguimiento'))
@@ -33,6 +33,7 @@ const fmt = (n) => `$${Number(n || 0).toFixed(2)}`
 export default function TrackingPedido() {
   const [token] = useState(() => new URLSearchParams(location.search).get('t') || '')
   const juegoRef = useRef(null)
+  const cartaRef = useRef(null)
   const tuvoParadas = useRef(false)
   const estadoRef = useRef('')
   const [d, setD] = useState(null)
@@ -174,6 +175,9 @@ export default function TrackingPedido() {
         )}
       </div>
 
+      {/* Rifa PS5: aviso arriba si falta llenar la carta (7-dic-2026) */}
+      <RifaAviso token={token} onIr={() => cartaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+
       {/* Invitación al juego: hot dog corriendo a lo ancho */}
       {!entregado && (
         <button className="tk-invita" onClick={() => juegoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
@@ -212,6 +216,10 @@ export default function TrackingPedido() {
         </div>
       )}
 
+      {/* Rifa PS5 (7-dic-2026): carta a Santa = cupón. Subida arriba de la
+          línea de tiempo: abajo del resumen casi nadie la veía. */}
+      <div ref={cartaRef} style={{ scrollMarginTop: 12 }}><RifaCarta token={token} /></div>
+
       {/* Línea de tiempo */}
       <ol className="tk-pasos">
         {PASOS.map((p, i) => (
@@ -246,9 +254,6 @@ export default function TrackingPedido() {
           </div>
         )}
       </div>
-
-      {/* Rifa PS5 (7-dic-2026): carta a Santa = cupón */}
-      <RifaCarta token={token} />
 
       {/* Juego mientras espera (no cuando ya llegó) */}
       {!entregado && (

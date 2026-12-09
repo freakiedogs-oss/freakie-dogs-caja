@@ -13,7 +13,7 @@ const TIPOS = [
   { k: 'mandado',        t: 'Hice un mandado',            d: 'Me pidieron un mandado y no me aparece' },
   { k: 'km',             t: 'Los km están mal',           d: 'Un viaje marcó menos km de los que fueron' },
   { k: 'fuera_horario',  t: 'Fue fuera de horario',       d: 'Entregué después del cierre y no lo marcó' },
-  { k: 'viaje_faltante', t: 'Un viaje no me apareció',    d: 'Entregué una orden y no sale en mi historial' },
+  { k: 'viaje_faltante', t: 'Un viaje no me apareció',    d: 'Hice una entrega que no sale en mi historial (también pedidos de caja o WhatsApp)' },
   { k: 'otro',           t: 'Otra cosa',                  d: 'Cualquier otro problema o equivocación' },
 ]
 
@@ -61,7 +61,7 @@ export function linkWhatsApp(r, yoNombre) {
   const det = []
   if (r.tipo === 'km') det.push(`Viaje ${r.viaje?.orden || ''}: tiene ${Number(r.km_sistema || 0).toFixed(1)} km, fueron ${Number(r.km_reportado).toFixed(1)} km`)
   if (r.tipo === 'fuera_horario' && r.viaje) det.push(`Viaje ${r.viaje.orden || ''} entregado ${r.viaje.entregado || ''}`)
-  if (r.tipo === 'viaje_faltante') det.push(`Orden ${r.numero_orden}`)
+  if (r.tipo === 'viaje_faltante') det.push(r.numero_orden ? `Orden ${r.numero_orden}` : `Sin número de orden · ${Number(r.km_reportado || 0).toFixed(1)} km`)
   const txt = [
     `🛵 *Reporte de motorista* — ${yoNombre || r.motorista}`,
     `${TIPO_EMOJI[r.tipo]} ${r.tipo_label} (${r.fecha})`,
@@ -201,9 +201,9 @@ function NuevoReporte({ token, viajeInicial, onVencida, onCancel, onCreado }) {
     setErr(''); setOcupado(true)
     const p = { tipo, descripcion: desc.trim(), aprobador_id: aprob }
     if (necesitaViaje) p.viaje_id = viaje
-    if (tipo === 'km') p.km_reportado = kmRep
+    if (tipo === 'km' || tipo === 'viaje_faltante') p.km_reportado = kmRep
     if (!necesitaViaje) p.fecha = fecha
-    if (tipo === 'viaje_faltante') p.numero_orden = orden.trim()
+    if (tipo === 'viaje_faltante' && orden.trim()) p.numero_orden = orden.trim()
     const { data, error } = await db.rpc('motorista_reporte_crear', { p_token: token, p })
     setOcupado(false)
     if (esSesionVencida(error)) { onVencida(); return }
@@ -262,16 +262,24 @@ function NuevoReporte({ token, viajeInicial, onVencida, onCancel, onCreado }) {
         </label>
       )}
 
+      {/* 8-dic-2026 (Cesar): muchas entregas (caja, WhatsApp, pedidos grandes) no tienen
+          número de orden. Se piden los km; el número es opcional. */}
       {tipo === 'viaje_faltante' && (
-        <label style={S.lbl}>Número de orden
-          <input value={orden} onChange={e => setOrden(e.target.value)} style={S.inp} placeholder="Ej. WEB-1A2B3C4D" autoCapitalize="characters" />
-        </label>
+        <>
+          <label style={S.lbl}>¿Cuántos km fue el viaje?
+            <input type="number" inputMode="decimal" step="0.1" value={kmRep} onChange={e => setKmRep(e.target.value)} style={S.inp} placeholder="Ej. 7.5" />
+          </label>
+          <label style={S.lbl}>Número de orden <span style={{ color: '#888' }}>(solo si lo tenés)</span>
+            <input value={orden} onChange={e => setOrden(e.target.value)} style={S.inp} placeholder="Opcional · Ej. WEB-1A2B3C4D" autoCapitalize="characters" />
+          </label>
+        </>
       )}
 
-      <label style={S.lbl}>{tipo === 'mandado' ? '¿Qué mandado fue y quién te lo pidió?' : 'Contá qué pasó'}
+      <label style={S.lbl}>{tipo === 'mandado' ? '¿Qué mandado fue y quién te lo pidió?' : tipo === 'viaje_faltante' ? '¿A quién se lo llevaste y a dónde?' : 'Contá qué pasó'}
         <textarea rows={3} value={desc} onChange={e => setDesc(e.target.value)} style={S.inp}
           placeholder={tipo === 'mandado' ? 'Ej. Fui a traer hielo a la Selectos, me lo pidió el gerente' :
-            tipo === 'km' ? 'Ej. Había calle cerrada y me tocó dar la vuelta por la Escalón' : 'Explicá con detalle'} />
+            tipo === 'km' ? 'Ej. Había calle cerrada y me tocó dar la vuelta por la Escalón' :
+            tipo === 'viaje_faltante' ? 'Ej. Pedido de caja de José Orellana, 25 hot dogs, a la colonia Escalón' : 'Explicá con detalle'} />
       </label>
 
       <div style={S.lbl}>¿A quién se lo mandás?
