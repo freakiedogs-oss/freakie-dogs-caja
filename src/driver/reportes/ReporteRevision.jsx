@@ -100,8 +100,11 @@ export default function ReporteRevision({ r, onResolver, ocupado }) {
       {r.ruta && <MapaRuta ruta={r.ruta} />}
       {r.tipo === 'viaje_faltante' && (
         <div style={{ marginBottom: 8 }}>
-          <Fila k="Orden reportada" v={r.numero_orden} />
-          {o ? (
+          <Fila k="Orden reportada" v={r.numero_orden || 'sin número (pedido de caja / WhatsApp)'} />
+          {r.km_reportado != null && <Fila k="Km que reporta el motorista" v={km(r.km_reportado)} color="#fbbf24" />}
+          {!r.numero_orden ? (
+            <div style={{ color: '#aaa', fontSize: 12 }}>Al aprobarlo se crea el viaje con esos km. Revisá la descripción (cliente y lugar).</div>
+          ) : o ? (
             <>
               <Fila k="Cliente" v={o.cliente || '—'} />
               <Fila k="Estado" v={o.estado} />
