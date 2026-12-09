@@ -1276,7 +1276,215 @@ function HistorialPagos({ pagos, onRefresh }) {
 // ═══════════════════════════════════════════════════════════
 // MAIN VIEW
 // ═══════════════════════════════════════════════════════════
+// ─── 📊 Dashboard de liquidez ──────────────────────────────
+// Todo sale de fn_liquidez_dashboard (BD): caja BAC del último estado de cuenta, ventas POS,
+// ritmo de 8 semanas del banco, CxP con vencimiento por regla y proyección de 6 semanas.
+const GRUPOS_LIQ = {
+  venta: { label: 'Depósitos de venta', color: '#4ade80' },
+  otro_ingreso: { label: 'Otros ingresos (Kaeru, socios, remesas)', color: '#86efac' },
+  proveedores: { label: 'Proveedores', color: '#f87171' },
+  planilla: { label: 'Planilla', color: '#fb923c' },
+  fijos: { label: 'Alquileres y servicios', color: '#fbbf24' },
+  financiero: { label: 'Préstamos, tarjeta y cuentas propias', color: '#c084fc' },
+  socios: { label: 'Socios', color: '#a78bfa' },
+  otros: { label: 'Sin clasificar', color: '#94a3b8' },
+}
+const fmtK = (n) => n == null ? '—' : `${Number(n) < 0 ? '−' : ''}$${Math.abs(Number(n) / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}K`
+
+function Kpi({ titulo, valor, sub, color = '#fff', tip }) {
+  return (
+    <div className="card" style={{ padding: 12 }}>
+      <div style={{ fontSize: 11, color: '#888', fontWeight: 600 }}>{titulo}{tip && <InfoTip text={tip} />}</div>
+      <div style={{ fontSize: 22, fontWeight: 800, color, marginTop: 2 }}>{valor}</div>
+      {sub && <div style={{ fontSize: 11, color: '#888', marginTop: 2 }}>{sub}</div>}
+    </div>
+  )
+}
+
+function LiquidezDashboard() {
+  const [d, setD] = useState(null)
+  const [sinClasificar, setSinClasificar] = useState([])
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    let vivo = true
+    ;(async () => {
+      const { data, error: e } = await dbFin.rpc('fn_liquidez_dashboard')
+      if (!vivo) return
+      if (e) { setError(e.message); return }
+      setD(data)
+      const desde = data?.ritmo?.desde
+      if (desde) {
+        const { data: mov } = await dbFin.from('v_liquidez_movimientos')
+          .select('contraparte, debito').eq('grupo', 'otros').eq('direccion', 'D').gte('fecha', desde).limit(2000)
+        if (!vivo) return
+        const agg = {}
+        for (const m of mov || []) {
+          const a = agg[m.contraparte] || (agg[m.contraparte] = { n: 0, monto: 0 })
+          a.n += 1; a.monto += Number(m.debito || 0)
+        }
+        setSinClasificar(Object.entries(agg).sort((a, b) => b[1].monto - a[1].monto).slice(0, 8))
+      }
+    })()
+    return () => { vivo = false }
+  }, [])
+
+  if (error) return <div className="card" style={{ padding: 16, color: '#f87171', fontSize: 13 }}>No se pudo cargar el dashboard: {error}</div>
+  if (!d) return <div style={{ textAlign: 'center', padding: 40, color: '#888' }}>Calculando liquidez…</div>
+
+  const { caja, ventas, cxp, ritmo, supuestos, proyeccion = [], cobertura } = d
+  const colorCob = (x) => x == null ? '#fff' : x >= 1 ? '#4ade80' : x >= 0.5 ? '#fbbf24' : '#f87171'
+  const ingresos = (ritmo?.grupos || []).filter(g => ['venta', 'otro_ingreso'].includes(g.grupo))
+  const salidas = (ritmo?.grupos || []).filter(g => !['venta', 'otro_ingreso'].includes(g.grupo))
+  const totSal = salidas.reduce((s, g) => s + Number(g.mensual), 0)
+  const totIng = ingresos.reduce((s, g) => s + Number(g.mensual), 0)
+  const minSaldo = Math.min(...proyeccion.map(p => Number(p.saldo_ritmo)), Number(caja.saldo_bac))
+  const escala = Math.max(...proyeccion.map(p => Math.max(Math.abs(p.saldo_ritmo), Math.abs(p.saldo_pagando_vencido))), 1)
+
+  return (
+    <div>
+      {/* Hoy */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: 14 }}>
+        <Kpi titulo="🏦 Caja BAC" valor={fmt(caja.saldo_bac)} color={caja.saldo_bac < 0 ? '#f87171' : '#fff'}
+          sub={`Estado de cuenta al ${fmtDate(caja.fecha_saldo)}${caja.dias_sin_actualizar > 1 ? ` · ⚠️ ${caja.dias_sin_actualizar} días sin actualizar` : ''}`}
+          tip="Saldo de la cuenta BAC Principal según el último movimiento importado del estado de cuenta." />
+        <Kpi titulo="📋 CxP vencida" valor={fmt(cxp.vencida)} color="#f87171"
+          sub={`de ${fmt(cxp.total)} por pagar`}
+          tip="Facturas con saldo cuyo vencimiento ya pasó. Vencimiento = emisión + días de crédito de la regla del proveedor; si no hay regla, el del DTE (o emisión + 30)." />
+        <Kpi titulo="🛡️ Cobertura semana 1" valor={cobertura.semana_1 != null ? `${Math.round(cobertura.semana_1 * 100)} %` : '—'}
+          color={colorCob(cobertura.semana_1)}
+          sub="(caja + depósitos 7 días) ÷ (salidas + planilla + vencido)"
+          tip="100 % o más = alcanza para todo lo de la semana, incluido ponerse al día con la CxP vencida." />
+        <Kpi titulo="🍔 Venta proyectada del mes" valor={fmt(ventas.proyeccion_mes)}
+          sub={`Llevamos ${fmt(ventas.mes_actual)} · mes anterior ${fmt(ventas.mes_anterior)}`}
+          tip="Venta POS del mes hasta el último día cargado + lo que falta del mes al promedio de cada día de la semana de las últimas 8 semanas." />
+      </div>
+
+      {/* Proyección */}
+      <div className="card" style={{ padding: 14, marginBottom: 14 }}>
+        <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 2 }}>
+          📈 Proyección de caja — 6 semanas
+          <InfoTip text="Parte del saldo BAC. Suma los depósitos de venta (promedio de cada día de la semana, últimas 8 semanas) y resta las salidas del banco al ritmo de las últimas 8 semanas (sin planilla) más la planilla en sus fechas (5, 15 y fin de mes, promedio de los 2 últimos meses). No cuenta los «otros ingresos» (Kaeru, socios, remesas): muestra si la operación se sostiene sola." />
+        </div>
+        <div style={{ fontSize: 11, color: '#888', marginBottom: 10 }}>
+          <span style={{ color: '#60a5fa' }}>■</span> Al ritmo actual &nbsp;
+          <span style={{ color: '#f87171' }}>■</span> Si además se paga toda la CxP vencida ({fmt(cxp.vencida)}) en la semana 1
+        </div>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            <thead>
+              <tr style={{ color: '#888', textAlign: 'right' }}>
+                <th style={{ textAlign: 'left', padding: 4 }}>Semana</th>
+                <th style={{ padding: 4 }}>Depósitos</th><th style={{ padding: 4 }}>Salidas</th><th style={{ padding: 4 }}>Planilla</th>
+                <th style={{ padding: 4 }}>Saldo</th><th style={{ padding: 4, minWidth: 140 }}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {proyeccion.map(p => (
+                <tr key={p.semana} style={{ borderTop: '1px solid #333', textAlign: 'right' }}>
+                  <td style={{ textAlign: 'left', padding: 4, whiteSpace: 'nowrap' }}>{fmtDate(p.desde).slice(0, 6)} – {fmtDate(p.hasta).slice(0, 6)}</td>
+                  <td style={{ padding: 4, color: '#4ade80' }}>{fmtK(p.ingresos)}</td>
+                  <td style={{ padding: 4, color: '#f87171' }}>{fmtK(p.salidas)}</td>
+                  <td style={{ padding: 4, color: '#fb923c' }}>{p.planilla > 0 ? fmtK(p.planilla) : '—'}</td>
+                  <td style={{ padding: 4, fontWeight: 700, color: p.saldo_ritmo < 0 ? '#f87171' : '#fff' }}>
+                    {fmtK(p.saldo_ritmo)}<div style={{ fontSize: 10, color: '#f87171', fontWeight: 400 }}>{fmtK(p.saldo_pagando_vencido)}</div>
+                  </td>
+                  <td style={{ padding: 4 }}>
+                    {[['saldo_ritmo', '#60a5fa'], ['saldo_pagando_vencido', '#f87171']].map(([k, c]) => (
+                      <div key={k} style={{ display: 'flex', height: 7, margin: '2px 0' }}>
+                        <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end' }}>
+                          {p[k] < 0 && <div style={{ width: `${Math.abs(p[k]) / escala * 100}%`, background: c, opacity: 0.85, borderRadius: 2 }} />}
+                        </div>
+                        <div style={{ width: 1, background: '#666' }} />
+                        <div style={{ flex: 1 }}>
+                          {p[k] > 0 && <div style={{ width: `${p[k] / escala * 100}%`, height: '100%', background: c, opacity: 0.85, borderRadius: 2 }} />}
+                        </div>
+                      </div>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {minSaldo < 0 && (
+          <div style={{ fontSize: 12, color: '#fbbf24', marginTop: 8 }}>
+            ⚠️ Al ritmo actual la caja baja hasta {fmtK(minSaldo)}. En las últimas 8 semanas entraron {fmtK(ingresos.find(g => g.grupo === 'otro_ingreso')?.mensual)}/mes de otros ingresos (Kaeru, socios, remesas) que cubrieron la diferencia.
+          </div>
+        )}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14, marginBottom: 14 }}>
+        {/* Ritmo mensual */}
+        <div className="card" style={{ padding: 14 }}>
+          <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 8 }}>
+            🔄 Ritmo mensual del banco
+            <InfoTip text={`Promedio mensual de las últimas 8 semanas del estado de cuenta BAC (${fmtDate(ritmo.desde)} – ${fmtDate(ritmo.hasta)}). La clasificación usa la categoría del movimiento, la cuenta destino (proveedor / empleado / socio) y la regla del proveedor.`} />
+          </div>
+          {[...ingresos, null, ...salidas].map((g, i) => g == null ? <div key={i} style={{ borderTop: '1px solid #333', margin: '6px 0' }} /> : (
+            <div key={g.grupo} style={{ marginBottom: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                <span>{GRUPOS_LIQ[g.grupo]?.label || g.grupo}</span>
+                <span style={{ fontWeight: 700 }}>{fmtK(g.mensual)}</span>
+              </div>
+              <div style={{ height: 5, background: '#222', borderRadius: 3 }}>
+                <div style={{ width: `${Math.min(100, g.mensual / Math.max(totIng, totSal) * 100)}%`, height: '100%', background: GRUPOS_LIQ[g.grupo]?.color || '#888', borderRadius: 3 }} />
+              </div>
+            </div>
+          ))}
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginTop: 8, fontWeight: 800 }}>
+            <span>Neto mensual</span>
+            <span style={{ color: totIng - totSal < 0 ? '#f87171' : '#4ade80' }}>{fmtK(totIng - totSal)}</span>
+          </div>
+          <div style={{ fontSize: 11, color: '#888', marginTop: 6 }}>
+            Depósitos de venta = {ventas.deposito_vs_venta ?? '—'} % de la venta POS del mismo período · venta diaria promedio {fmt(ventas.venta_diaria_prom)}
+          </div>
+        </div>
+
+        {/* Calendario CxP + supuestos */}
+        <div className="card" style={{ padding: 14 }}>
+          <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 8 }}>🗓️ Vencimientos de CxP</div>
+          {[['Vencida', cxp.vencida, '#f87171'], ['Próximos 7 días', cxp.vence_7, '#fbbf24'], ['8 a 14 días', cxp.vence_8_14, '#fde68a'],
+            ['15 a 30 días', cxp.vence_15_30, '#93c5fd'], ['Más de 30 días', cxp.despues_30, '#94a3b8']].map(([l, v, c]) => (
+            <div key={l} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '3px 0' }}>
+              <span><span style={{ color: c }}>●</span> {l}</span><span style={{ fontWeight: 700 }}>{fmt(v)}</span>
+            </div>
+          ))}
+          <div style={{ borderTop: '1px solid #333', margin: '10px 0 6px', paddingTop: 8, fontSize: 13, fontWeight: 800 }}>Supuestos</div>
+          {[['Planilla mensual', supuestos.planilla_mensual],
+            ['  · día 5', supuestos.planilla_dia_5], ['  · día 15', supuestos.planilla_dia_15], ['  · fin de mes', supuestos.planilla_fin_mes],
+            ['Salidas por día (sin planilla)', supuestos.salidas_dia_sin_planilla],
+            ['Depósitos de venta por día', supuestos.ingreso_venta_dia]].map(([l, v]) => (
+            <div key={l} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '2px 0', color: l.startsWith('  ') ? '#888' : '#ddd' }}>
+              <span style={{ whiteSpace: 'pre' }}>{l}</span><span>{fmt(v)}</span>
+            </div>
+          ))}
+          <div style={{ fontSize: 11, color: '#888', marginTop: 6 }}>
+            Días de caja: {cobertura.dias_de_caja ?? '—'} · Caja ÷ vencido: {cobertura.caja_vs_vencida ?? '—'} · Préstamos activos: {cobertura.prestamos_activos}
+          </div>
+        </div>
+      </div>
+
+      {sinClasificar.length > 0 && (
+        <div className="card" style={{ padding: 14 }}>
+          <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 2 }}>❓ Salidas sin clasificar más grandes (8 semanas)</div>
+          <div style={{ fontSize: 11, color: '#888', marginBottom: 8 }}>
+            Cuentas destino que no están en la tabla de cuentas de terceros. Al agregarlas (RRHH → Cuentas, o pasándomelas) el ritmo se reparte solo.
+          </div>
+          {sinClasificar.map(([cp, a]) => (
+            <div key={cp} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '3px 0', borderTop: '1px solid #2a2a2a' }}>
+              <span style={{ color: '#ccc' }}>{cp} <span style={{ color: '#666' }}>· {a.n} mov.</span></span>
+              <span style={{ fontWeight: 700 }}>{fmt(a.monto)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 const TABS = [
+  { key: 'dashboard', label: '📊 Dashboard' },
   { key: 'subir', label: '📸 Subir Pagos' },
   { key: 'pendientes', label: '⏳ Pendientes' },
   { key: 'cxp', label: '📋 Cuentas x Pagar' },
@@ -1284,7 +1492,7 @@ const TABS = [
 ]
 
 export default function PagosProveedorView({ user }) {
-  const [tab, setTab] = useState('subir')
+  const [tab, setTab] = useState('dashboard')
   const [pagos, setPagos] = useState([])
   const [cxp, setCxp] = useState([])
   const [proveedores, setProveedores] = useState([])
@@ -1380,6 +1588,7 @@ export default function PagosProveedorView({ user }) {
         <div style={{ textAlign: 'center', padding: 40, color: '#888' }}>Cargando...</div>
       ) : (
         <>
+          {tab === 'dashboard' && <LiquidezDashboard />}
           {tab === 'subir' && <SubirPagos user={user} proveedores={proveedores} onSaved={loadData} />}
           {tab === 'pendientes' && <PendientesConciliar pagos={pagos} onRefresh={loadData} />}
           {tab === 'cxp' && <CuentasPorPagar cxp={cxp} onRefresh={loadData} user={user} />}

@@ -54,6 +54,10 @@ const FINANZAS_OBJETOS = new Set([
   // un resumen de `compras_dte.pago_manual`.
   'v_ingesta_revisar_causa',
   'v_cxp_pago_manual_resumen',
+  // 9-dic-2026: 📊 Dashboard de liquidez en Pagos & CxP. Leen bank_transacciones
+  // (gate de banco) y la CxP; cerradas a anon.
+  'fn_liquidez_dashboard',
+  'v_liquidez_movimientos',
 ]);
 
 // Ojo: `staff_login` (torre de delivery) emite sesiones para roles que NO
