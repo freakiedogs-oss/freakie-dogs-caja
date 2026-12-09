@@ -34,7 +34,7 @@ const KPIS = [
   { k: 'exactitud', t: 'Exactitud', peso: 20, ic: '✅',
     ayuda: 'Clientes que marcaron «Faltó algo» o «Mal preparado», por cada 100 pedidos',
     valor: (x) => `${n1(x.por_100)} / 100`, meta: (m) => `≤ ${m.obj_errores} / 100`,
-    falta: (x, m) => x.por_100 == null ? null : x.por_100 <= m.obj_errores ? null : `${x.errores} errores este periodo: revisá cada bolsa` },
+    falta: (x, m) => x.por_100 == null ? null : x.por_100 <= m.obj_errores ? null : `${x.errores} ${x.errores === 1 ? 'error' : 'errores'} este periodo: revisá cada bolsa` },
   { k: 'listo', t: 'Listo antes que el motorista', peso: 15, ic: '🛵',
     ayuda: 'Cuando el motorista llega, ¿la bolsa ya estaba lista? (2 min de tolerancia)',
     valor: (x) => `${n1(x.pct)}%`, meta: (m) => `${m.obj_listo}%`,
