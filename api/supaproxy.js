@@ -58,6 +58,8 @@ const FINANZAS_OBJETOS = new Set([
   // (gate de banco) y la CxP; cerradas a anon.
   'fn_liquidez_dashboard',
   'v_liquidez_movimientos',
+  // 10-dic-2026: flujo de caja mensual (real 6 meses + proyección 6 meses).
+  'fn_flujo_caja_mensual',
 ]);
 
 // Ojo: `staff_login` (torre de delivery) emite sesiones para roles que NO
