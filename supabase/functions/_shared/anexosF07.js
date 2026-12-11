@@ -167,10 +167,13 @@ export function filasCompras({ compras = [] }) {
 }
 
 // ── Casilla 161: anticipo a cuenta 2 % tarjetas (anexo 6, 8 columnas) ────────
-// Comprobantes de retención (07) recibidos de los agentes (emisores de tarjeta).
+// Comprobantes de retención (07) y Documentos Contables de Liquidación (09) de los
+// agentes. Serfinsa usa el 09: uno por sucursal y día (base = montoSujetoPercepcion,
+// 2 % = ivaPercibido), que el RPC trae de public.compras_dcl.
+export const TIPOS_ANTICIPO = ['07', '09']
 export function filasCasilla161({ compras = [] }) {
   return comprasUnicas(compras)
-    .filter((r) => r.tipo === '07')
+    .filter((r) => TIPOS_ANTICIPO.includes(r.tipo))
     .map((r) => [identProveedor(r), fechaF07(r.fecha), String(r.sello || '').trim(), sinGuiones(r.cg),
       f2(r.sujeto_retencion), f2(r.iva_retenido), '', '6'])
     .sort((a, b) => ordFecha(a[1]) - ordFecha(b[1]) || a[3].localeCompare(b[3]))
@@ -214,7 +217,7 @@ export function resumenF07({ cfDiario = [], emitidos = [], compras = [] }) {
     s.ccf_gravada += sg * num(r.gravada); s.ccf_iva += sg * num(r.iva); s.ccf_exenta += sg * (num(r.exenta) + num(r.no_sujeta))
   }
   for (const r of comprasUnicas(compras)) {
-    if (r.tipo === '07') { s.anticipo_docs++; s.anticipo += num(r.iva_retenido); s.anticipo_sujeto += num(r.sujeto_retencion); continue }
+    if (TIPOS_ANTICIPO.includes(r.tipo)) { s.anticipo_docs++; s.anticipo += num(r.iva_retenido); s.anticipo_sujeto += num(r.sujeto_retencion); continue }
     if (!['03', '05', '06'].includes(r.tipo)) continue
     const sg = r.tipo === '05' ? -1 : 1
     s.compras_docs++
@@ -263,9 +266,9 @@ export function generarAnexosF07({ mes, cfDiario = [], emitidos = [], compras = 
   }))
   const avisos = []
   if (archivos[3].filas === 0) {
-    avisos.push('Casilla 161 vacía: no hay comprobantes de retención (07) de tarjetas en compras_dte para este mes. Si hubo anticipo 2 %, cargalos antes de presentar.')
+    avisos.push('Casilla 161 vacía: no hay DCL (09) ni comprobantes de retención (07) de tarjetas para este mes. Si hubo anticipo 2 %, cargá los DTE de Serfinsa antes de presentar.')
   }
-  const sinSello = compras.filter((c) => c.tipo === '07' && !c.sello).length
+  const sinSello = compras.filter((c) => TIPOS_ANTICIPO.includes(c.tipo) && !c.sello).length
   if (sinSello) avisos.push(`${sinSello} comprobante(s) de retención sin sello: la casilla 161 los lleva con el sello vacío.`)
   if (cfDiario.length === 0) avisos.push('No hay ventas a consumidor final en el mes (¿mes futuro o datos sin cargar?).')
   if (compras.length === 0) avisos.push('No hay compras con DTE recibidas en el mes.')

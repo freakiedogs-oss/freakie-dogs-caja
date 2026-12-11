@@ -71,12 +71,13 @@ export const TIPO_DTE = {
   '06': 'Nota de Débito',
   '07': 'Comprobante de Retención',
   '08': 'Comprobante de Liquidación',
+  '09': 'Documento Contable de Liquidación',
   '11': 'Factura de Exportación',
   '14': 'Factura Sujeto Excluido',
 }
 const tipoCorto = (c) => ({
   '01': '01 Factura', '03': '03 CCF', '05': '05 NC', '06': '06 ND',
-  '07': '07 Retención', '11': '11 Export', '14': '14 Suj.Excl',
+  '07': '07 Retención', '09': '09 DCL', '11': '11 Export', '14': '14 Suj.Excl',
 }[c] || `${c || '??'}`)
 
 // ============================================================================

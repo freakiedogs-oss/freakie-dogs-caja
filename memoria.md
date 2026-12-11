@@ -1,5 +1,18 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 11-Dic-2026 (2) — 💳 DTEs Serfinsa cargados al ERP: DCL 09 → casilla 161, CCF de comisión → DTEs de Compra
+- **Migración `20261211c_contabilidad_dcl_serfinsa`** (aplicada):
+  - Tabla `compras_dcl`: los DCL 09 van aparte porque su monto es la liquidación de ventas con tarjeta. En `compras_dte` habrían inflado CxP, el P&L y ~30 vistas.
+  - RPC `contabilidad_importar_dtes(docs, marcar_pagado_nits)`: es idempotente y solo acepta DTEs con receptor Freakie, ambiente 01 y sello. Los 09 van a `compras_dcl`; los 03/05/06 entran por el ingestor de siempre, `procesar_dte_json` (compras + compras_dte + staging). Los CCF de Serfinsa quedan `pagado`, igual que los 620 que ya había, porque la comisión se descuenta de la liquidación.
+  - `contabilidad_f07_compras` ahora también trae los 09.
+  - `anexosF07.js`: la casilla 161 y el resumen aceptan `TIPOS_ANTICIPO = ['07','09']`.
+- **Carga (ene–nov 2026):** se agregaron 1,771 CCF (126 ya estaban) y 1,881 DCL, sin rechazos. Se cargaron con un wrapper anon temporal protegido por token de un solo uso (solo el hash en la base). Ese wrapper se borró al terminar con las migraciones `20261211d_tmp_import_serfinsa` y `20261211e_drop_tmp_import_serfinsa`, que no están en el repo a propósito.
+- **Verificado:** el anticipo por mes desde el ERP es igual al de los A6 (total $22,483.98). Al crédito del ERP todavía le faltan las compras que solo están en el libro de Angel o en Gmail (nov: 22,123 vs 23,689 en la hoja).
+- **Pendiente:**
+  - Botón en Libros Contables para subir el ZIP de Serfinsa de cada mes (llamaría a `contabilidad_importar_dtes`).
+  - Diciembre de Serfinsa.
+  - 5 CCF Serfinsa de feb sin receptor ni número de control (58D5AC78…, 55B8F32C…, 53E8C1BE…, 57BB42B5…, 555F88F0…). Podrían duplicar a CCF reales de Drive (58D5AC78 tiene la misma fecha y monto que 9841D564): revisar e invalidar si corresponde.
+
 ## 11-Dic-2026 — 🚀 Contabilidad desplegada + DTEs masivos de Serfinsa (anticipo 2 % y comisiones)
 - **Desplegado:** migraciones `20261211a` y `20261211b` aplicadas; Edge Function `anexos-contador-mensual` v1 (verify_jwt=false, auth por `x-contab-secret`). Cron `contabilidad-anexos-f07-mensual` (día 5, 08:07 SV) activo; destinatario = Angel. Dry-run nov-2026 OK (débito 26,902.20 = libro; estado BAC 624 mov., cuadra). **El correo NO sale todavía:** falta publicar el Apps Script `docs/apps-script/mailer-contador.gs` y cargar los secrets `CONTADOR_MAILER_URL` / `CONTADOR_MAILER_SECRET` (pendiente del dueño). La PWA (panel, proxy, rol contador) llega a producción solo con merge a main.
 - **Serfinsa (descarga masiva en Drive, 161 ZIP, ene–nov):** solo hay 2 tipos. **09 DCL = 1,881**, uno por sucursal y día. Ahí está el anticipo 2 %: `cuerpoDocumento.montoSujetoPercepcion` (base) e `ivaPercibido` (2 %), `codLiquidacion` C9. **03 CCF = 1,892** de comisión «COMISION SOBRE PAGO ELECTRONICO» más 11 de arrendamiento POS. No hay tipo 07.
