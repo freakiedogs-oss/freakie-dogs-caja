@@ -60,6 +60,8 @@ const FINANZAS_OBJETOS = new Set([
   'v_liquidez_movimientos',
   // 10-dic-2026: flujo de caja mensual (real 6 meses + proyección 6 meses).
   'fn_flujo_caja_mensual',
+  // 10-dic-2026 (2): categorizar desde el dashboard las salidas sin clasificar (escribe en cuentas_bancarias_terceros).
+  'fn_fin_tercero_categorizar',
 ]);
 
 // Ojo: `staff_login` (torre de delivery) emite sesiones para roles que NO
