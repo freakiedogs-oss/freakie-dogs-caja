@@ -80,7 +80,7 @@ export function encodeCp1252(str) {
     if (cp < 0x80 || (cp >= 0xa0 && cp <= 0xff)) { out[j++] = cp; continue }
     if (CP1252_EXTRA[cp] !== undefined) { out[j++] = CP1252_EXTRA[cp]; continue }
     // Caracter fuera de la página: probar sin diacríticos (p. ej. 'ő' → 'o')
-    const base = ch.normalize('NFD').replace(/[̀-ͯ]/g, '')
+    const base = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     cp = base.codePointAt(0) ?? 0x3f
     out[j++] = base.length === 1 && (cp < 0x80 || (cp >= 0xa0 && cp <= 0xff)) ? cp : 0x3f
   }
@@ -305,7 +305,7 @@ export function mesAnteriorSV(now = new Date()) {
 
 /** 'Banco Agrícola' → 'AGRICOLA', 'BAC' → 'BAC' (para el nombre del archivo). */
 export function slugBanco(banco) {
-  const s = String(banco || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
+  const s = String(banco || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
     .replace(/\bBANCO\b/g, ' ').replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '')
   return s || 'BANCO'
 }
