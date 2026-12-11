@@ -1,5 +1,10 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 11-Dic-2026 — 🧪 Revisión del paquete de Mauricio (Calidad) para integrarlo al ERP
+- **Qué llegó:** «paquete de réplica» con dos apps de Mauricio: A = Biblioteca & Estudio (capacitación DO-007, JS sin build) y B = Excelencia Freakie Dogs (Next.js 16: Hub Documental, Calidad con inspecciones offline, Sistema de Gestión, Cumplimiento, Innovación, Comunicación, Inducción; ~105 tablas). Cada una tiene su propio Supabase y usa Supabase Auth + RLS por `auth.uid()`.
+- **Choques:** el ERP entra por PIN (sin `auth.uid()`), así que portar tal cual anularía su RLS; `public.sucursales` existe en las dos bases con formas distintas (uuid+store_code vs id texto); roles distintos; se cruzan BPM chili, incidentes, recetas/Innovación y RRHH.
+- **Propuesta** (`docs/integracion-excelencia/PLAN_INTEGRACION.md`): misma base con esquemas propios `excelencia`/`capacitacion`, la app de Mauricio sigue igual apuntando al Supabase del ERP, el ERP lee sus datos en dashboards; después login único PIN → sesión Supabase y portar solo pantallas de sucursal. Pendiente: decisiones de Jose (ver §5 del plan). No se tocó BD ni código.
+
 ## 11-Dic-2026 — 🔁 Flujo de caja: respuestas de Jose aplicadas (migración `20261211a`)
 - **Agrícola:** las transferencias con «FREAKIE DOGS SA DE CV» son con la cuenta del Agrícola: el rotativo sale y regresa casi enseguida; el decreciente cobra ~$3,400/mes. La proyección resta esa cuota (`v_cuota_agricola`, también en `grupos.cuota_agricola_mes`); el rotativo no se proyecta.
 - **Salario de socios:** 113363337 (Cesar) y 117966465 (Francisco), $1,500 quincenal c/u = nueva categoría `salario_socios`, va en la operación (no es repago). Lo demás a cuentas de socios sigue como repago a socios.
