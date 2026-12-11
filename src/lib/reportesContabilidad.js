@@ -18,7 +18,7 @@
 
 import { db } from '../supabase'
 import { dbFin } from '../supabaseFinanzas'
-import { generarAnexosF07, encodeCp1252, rangoMesF07 } from '../../supabase/functions/_shared/anexosF07.js'
+import { generarAnexosF07, generarEstadosCuenta, xlsxPartes, encodeCp1252, rangoMesF07 } from '../../supabase/functions/_shared/anexosF07.js'
 import { STORES } from '../config'
 
 // ── Identidad fiscal del emisor (fuente de verdad: src/pos/print/printService.js EMISOR) ──
@@ -316,7 +316,7 @@ export function f14ResumenCSV({ ventas, compras, mes, storeCode }) {
 export {
   generarAnexosF07, resumenF07, encodeCp1252, toCsvF07, fechaF07, f2,
   filasConsumidorFinal, filasContribuyentes, filasCompras, filasCasilla161, filasCasilla163,
-  clasificacionRenta, correlativoControl, rangoMesF07, mesAnteriorSV,
+  clasificacionRenta, correlativoControl, rangoMesF07, mesAnteriorSV, generarEstadosCuenta, xlsxPartes, slugBanco,
 } from '../../supabase/functions/_shared/anexosF07.js'
 
 async function rpcPaginado(fn, args) {
@@ -343,6 +343,30 @@ export async function cargarAnexosF07({ mes }) {
   return generarAnexosF07({ mes, cfDiario, emitidos, compras })
 }
 
+/**
+ * Estados de cuenta bancarios del mes (uno por cuenta con movimientos) + avisos
+ * (p. ej. «Agrícola Cobranza: sin movimientos cargados…»). RPC contabilidad_estado_cuenta
+ * (migración 20261211b), cerrado a anon → `dbFin`. Mismo generador que el correo.
+ */
+export async function cargarEstadosCuenta({ mes }) {
+  const { desde, hasta } = rangoMesF07(mes)
+  const movimientos = await rpcPaginado('contabilidad_estado_cuenta', { p_desde: desde, p_hasta: hasta })
+  return generarEstadosCuenta({ mes, movimientos })
+}
+
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+async function estadoCuentaBytes(JSZip, estado) {
+  const z = new JSZip()
+  for (const [ruta, xml] of Object.entries(xlsxPartes({ hoja: estado.hoja, celdas: estado.celdas }))) z.file(ruta, xml)
+  return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE', mimeType: XLSX_MIME })
+}
+
+/** Un estado de cuenta → descarga .xlsx. */
+export async function estadoCuentaDescarga(estado) {
+  const { default: JSZip } = await import('jszip')
+  return { filename: estado.nombre, blob: new Blob([await estadoCuentaBytes(JSZip, estado)], { type: XLSX_MIME }) }
+}
+
 /** Un anexo → descarga en windows-1252 (ANSI), como lo pide el portal DGII. */
 export function anexoF07Descarga(archivo) {
   return {
@@ -351,11 +375,12 @@ export function anexoF07Descarga(archivo) {
   }
 }
 
-/** Los 5 anexos en un ZIP (jszip se carga recién al pedirlo). */
-export async function anexosF07Zip({ mes, archivos }) {
+/** Los 5 anexos (+ estados de cuenta, si se pasan) en un ZIP — el mismo que llega por correo. */
+export async function anexosF07Zip({ mes, archivos, estados = [] }) {
   const { default: JSZip } = await import('jszip')
   const zip = new JSZip()
   for (const a of archivos) zip.file(a.nombre, encodeCp1252(a.csv))
+  for (const e of estados) zip.file(e.nombre, await estadoCuentaBytes(JSZip, e))
   const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
   return { filename: `ANEXOS_F07_FREAKIE_${String(mes).replace('-', '')}.zip`, blob }
 }

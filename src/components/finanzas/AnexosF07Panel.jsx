@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { esErrorDeSesion } from '../../supabaseFinanzas'
 import {
   cargarAnexosF07, anexoF07Descarga, anexosF07Zip, enviarAnexosContador, cargarEnviosContador,
-  mesAnteriorSV, descargar,
+  cargarEstadosCuenta, estadoCuentaDescarga, mesAnteriorSV, descargar,
 } from '../../lib/reportesContabilidad'
 
 /**
@@ -14,7 +14,12 @@ import {
  * Mismo generador que el correo automático del día 5 (Edge Function
  * `anexos-contador-mensual`), así que lo que se descarga acá es lo que le llega.
  *
+ * Estados de cuenta (11-dic-2026): un Excel por cuenta bancaria con movimientos
+ * en el mes (también van en el ZIP y en el correo). Cuenta sin movimientos
+ * cargados → sin archivo y con aviso.
+ *
  * Los datos van por `dbFin` (gate de finanzas): sin sesión, el modal pide el PIN.
+ * Roles con sesión para esto: admin, superadmin, ejecutivo, contador.
  */
 
 const c = {
@@ -36,6 +41,7 @@ export default function AnexosF07Panel() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [res, setRes] = useState(null) // { archivos, resumen, avisos }
+  const [ec, setEc] = useState(null) // { estados, avisos } | { error }
   const [envios, setEnvios] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const [okEnvio, setOkEnvio] = useState(null)
@@ -46,9 +52,15 @@ export default function AnexosF07Panel() {
   useEffect(() => { refrescarEnvios() }, [refrescarEnvios])
 
   const cargar = useCallback(async () => {
-    setLoading(true); setError(null); setRes(null); setOkEnvio(null)
+    setLoading(true); setError(null); setRes(null); setEc(null); setOkEnvio(null)
     try {
-      setRes(await cargarAnexosF07({ mes }))
+      // Los estados de cuenta no bloquean los anexos: si fallan, se muestra el error en su tarjeta.
+      const [anexos, estados] = await Promise.all([
+        cargarAnexosF07({ mes }),
+        cargarEstadosCuenta({ mes }).catch((e) => ({ error: msgError(e) })),
+      ])
+      setRes(anexos)
+      setEc(estados)
       refrescarEnvios()
     } catch (e) {
       setError(msgError(e))
@@ -58,12 +70,12 @@ export default function AnexosF07Panel() {
   }, [mes, refrescarEnvios])
 
   const bajarZip = async () => {
-    try { descargar(await anexosF07Zip({ mes: res.mes, archivos: res.archivos })) } catch (e) { setError(msgError(e)) }
+    try { descargar(await anexosF07Zip({ mes: res.mes, archivos: res.archivos, estados: ec?.estados || [] })) } catch (e) { setError(msgError(e)) }
   }
 
   const enviar = async () => {
     const n = envios?.destinatarios_configurados ?? 0
-    if (!window.confirm(`¿Enviar al contador los anexos F-07 de ${mes}?${n ? ` (${n} destinatario${n === 1 ? '' : 's'})` : ''}`)) return
+    if (!window.confirm(`¿Enviar al contador los anexos F-07 y estados de cuenta de ${mes}?${n ? ` (${n} destinatario${n === 1 ? '' : 's'})` : ''}`)) return
     setEnviando(true); setError(null); setOkEnvio(null)
     try {
       await enviarAnexosContador({ mes })
@@ -92,7 +104,7 @@ export default function AnexosF07Panel() {
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: c.textDim }}>
             Período
-            <input type="month" value={mes} onChange={(e) => { setMes(e.target.value); setRes(null) }}
+            <input type="month" value={mes} onChange={(e) => { setMes(e.target.value); setRes(null); setEc(null) }}
               style={{ background: c.input, border: `1px solid ${c.border}`, color: c.text, borderRadius: 8, padding: '8px 10px', fontSize: 14 }} />
           </label>
           <button onClick={cargar} disabled={loading || !mes}
@@ -165,6 +177,37 @@ export default function AnexosF07Panel() {
               Total por archivo: consumidor final = total ventas · contribuyentes = total con IVA · compras = total · 161 = anticipo · 163 = percepción.
             </div>
           </div>
+
+          {/* Estados de cuenta bancarios */}
+          {ec && (
+            <div style={cardStyle}>
+              <div style={{ fontWeight: 700, marginBottom: 6 }}>🏦 Estados de cuenta bancarios · {res.mes}</div>
+              <div style={{ fontSize: 11, color: c.textDim, marginBottom: 10 }}>
+                Excel por cuenta desde los movimientos cargados en el ERP (Fecha, Referencia, Descripción, Débito, Crédito, Saldo, con saldo inicial y final). Van en el ZIP y en el correo.
+              </div>
+              {ec.error && <div style={{ color: c.red, fontSize: 12 }}>⚠️ {ec.error}</div>}
+              {ec.avisos?.length > 0 && (
+                <div style={{ color: c.yellow, fontSize: 12, marginBottom: 8 }}>
+                  {ec.avisos.map((a, i) => <div key={i}>⚠️ {a}</div>)}
+                </div>
+              )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {(ec.estados || []).map((e) => (
+                  <div key={e.nombre} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', background: c.input, border: `1px solid ${c.border}`, borderRadius: 8, flexWrap: 'wrap' }}>
+                    <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>{e.titulo}</div>
+                      <div style={{ fontSize: 11, color: c.textDim, wordBreak: 'break-all' }}>{e.nombre}</div>
+                    </div>
+                    <div style={{ fontSize: 11, color: c.textDim, textAlign: 'right', minWidth: 200 }}>
+                      {e.filas} mov. · inicial {fmtUSD(e.saldo_inicial)} · débitos {fmtUSD(e.total_debitos)} · créditos {fmtUSD(e.total_creditos)}
+                    </div>
+                    <div style={{ fontSize: 13, fontWeight: 700, minWidth: 110, textAlign: 'right', color: e.cuadra ? c.text : c.yellow }}>{fmtUSD(e.saldo_final)}</div>
+                    <button style={btnDesc} onClick={async () => { try { descargar(await estadoCuentaDescarga(e)) } catch (err) { setError(msgError(err)) } }}>⬇️ Excel</button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </>
       )}
 

@@ -26,14 +26,21 @@
 //   2) Si no está configurado: Resend (RESEND_API_KEY + RESEND_FROM).
 // Destinatarios: public.contabilidad_config (nunca en el código).
 // Cada intento queda en public.contabilidad_envios.
+//
+// ESTADOS DE CUENTA (11-dic-2026): además de los 5 anexos, el ZIP lleva un XLSX por
+// cuenta bancaria con movimientos en el mes (ESTADO_CUENTA_<BANCO>_<YYYYMM>.xlsx),
+// desde el RPC contabilidad_estado_cuenta (migración 20261211b). Cuenta sin
+// movimientos cargados → sin archivo y con aviso en el correo.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import JSZip from "npm:jszip@3.10.1";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import {
   encodeCp1252,
   generarAnexosF07,
+  generarEstadosCuenta,
   mesAnteriorSV,
   rangoMesF07,
+  xlsxPartes,
 } from "../_shared/anexosF07.js";
 
 const json = (b: unknown, status = 200) =>
@@ -44,7 +51,9 @@ const usd = (v: number) =>
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
-type Sb = ReturnType<typeof createClient>;
+// Cliente sin tipos generados de la base: `any` evita que el rpc() genérico rechace nombres/args.
+// deno-lint-ignore no-explicit-any
+type Sb = any;
 
 async function rpcPaginado(sb: Sb, fn: string, args: Record<string, unknown>) {
   const out: Record<string, unknown>[] = [];
@@ -59,6 +68,13 @@ async function rpcPaginado(sb: Sb, fn: string, args: Record<string, unknown>) {
 }
 
 type Adjunto = { name: string; mimeType: string; base64: string };
+
+/** Partes OOXML (xlsxPartes) → bytes del .xlsx. */
+async function xlsxBytes(partes: Record<string, string>) {
+  const z = new JSZip();
+  for (const [ruta, xml] of Object.entries(partes)) z.file(ruta, xml);
+  return await z.generateAsync({ type: "uint8array", compression: "DEFLATE" }) as Uint8Array;
+}
 
 async function enviarCorreo(p: { to: string[]; cc: string[]; subject: string; body: string; adjuntos: Adjunto[] }) {
   const gasUrl = Deno.env.get("CONTADOR_MAILER_URL");
@@ -123,22 +139,31 @@ Deno.serve(async (req) => {
 
     const { desde, hasta } = rangoMesF07(mes);
     const args = { p_desde: desde, p_hasta: hasta };
-    const [cfDiario, emitidos, compras] = await Promise.all([
+    const [cfDiario, emitidos, compras, movimientos] = await Promise.all([
       rpcPaginado(sb, "contabilidad_f07_cf_diario", args),
       rpcPaginado(sb, "contabilidad_f07_emitidos", args),
       rpcPaginado(sb, "contabilidad_f07_compras", args),
+      rpcPaginado(sb, "contabilidad_estado_cuenta", args),
     ]);
     const g = generarAnexosF07({ mes, cfDiario, emitidos, compras });
     const s = g.resumen as Record<string, number>;
+    const ec = generarEstadosCuenta({ mes, movimientos });
+    const avisos = [...g.avisos, ...ec.avisos];
+    const estados = ec.estados.map((e) => ({
+      nombre: e.nombre, cuenta: e.alias || e.banco, filas: e.filas, saldo_inicial: e.saldo_inicial,
+      saldo_final: e.saldo_final, total_debitos: e.total_debitos, total_creditos: e.total_creditos, cuadra: e.cuadra,
+    }));
 
     if (body.dry_run) {
-      return json({ ok: true, dry_run: true, mes, resumen: s, avisos: g.avisos,
-        archivos: g.archivos.map((a) => ({ nombre: a.nombre, filas: a.filas, total: a.total })) });
+      return json({ ok: true, dry_run: true, mes, resumen: s, avisos,
+        archivos: g.archivos.map((a) => ({ nombre: a.nombre, filas: a.filas, total: a.total })), estados_cuenta: estados });
     }
 
     // ZIP con los 5 CSV en windows-1252 (los vacíos también van: el contador ve que se revisó)
+    // + un XLSX por cuenta bancaria con movimientos en el mes.
     const zip = new JSZip();
     for (const a of g.archivos) zip.file(a.nombre, encodeCp1252(a.csv));
+    for (const e of ec.estados) zip.file(e.nombre, await xlsxBytes(xlsxPartes({ hoja: e.hoja, celdas: e.celdas })));
     const zipBytes: Uint8Array = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
     const ym = mes.replace("-", "");
     const zipName = `ANEXOS_F07_FREAKIE_${ym}.zip`;
@@ -148,11 +173,17 @@ Deno.serve(async (req) => {
     const lineas = [
       `Hola,`,
       ``,
-      `Adjunto los anexos del F-07 (IVA) de FREAKIE DOGS, S.A. de C.V. (NIT 0614-051223-101-0, NRC 3368168) correspondientes a ${periodoTxt}, generados por el ERP.`,
+      `Adjunto los anexos del F-07 (IVA) de FREAKIE DOGS, S.A. de C.V. (NIT 0614-051223-101-0, NRC 3368168) correspondientes a ${periodoTxt}, generados por el ERP, y los estados de cuenta bancarios del mes.`,
       `Formato de carga DGII: CSV separado por ';', sin encabezado, ANSI (windows-1252).`,
       ``,
       `Archivos:`,
       ...g.archivos.map((a) => `  - ${a.nombre}: ${a.filas} fila(s), total ${usd(a.total)}`),
+      ``,
+      `Estados de cuenta bancarios del mes (Excel, desde los movimientos cargados en el ERP):`,
+      ...(estados.length
+        ? estados.map((e) => `  - ${e.nombre} (${e.cuenta}): ${e.filas} movimiento(s), saldo inicial ${usd(e.saldo_inicial)}, débitos ${usd(e.total_debitos)}, créditos ${usd(e.total_creditos)}, saldo final ${usd(e.saldo_final)}`)
+        : [`  - Ninguna cuenta tiene movimientos cargados para el mes.`]),
+      ...ec.avisos.map((t) => `  - ${t}`),
       ``,
       `Resumen del mes:`,
       `  - Ventas sin IVA ni propina: ${usd(s.ventas_sin_iva_ni_propina)} (propina excluida: ${usd(s.propina)})`,
@@ -162,7 +193,7 @@ Deno.serve(async (req) => {
       `  - Anticipo 2 % tarjetas (casilla 161): ${usd(s.anticipo)}`,
       `  - Pago a cuenta 1.75 %: base ${usd(s.pago_a_cuenta_base)} → ${usd(s.pago_a_cuenta)}`,
       `  - Impuesto estimado (débito − crédito − percepción − anticipo, sin remanente): ${usd(s.impuesto_estimado)}`,
-      ...(g.avisos.length ? [``, `Avisos:`, ...g.avisos.map((t) => `  - ${t}`)] : []),
+      ...(g.avisos.length ? [``, `Avisos (anexos):`, ...g.avisos.map((t) => `  - ${t}`)] : []),
       ``,
       `Correo automático del ERP de Freakie Dogs (${origen === "cron" ? "envío mensual programado" : "envío manual desde Libros Contables"}).`,
     ];
@@ -170,14 +201,17 @@ Deno.serve(async (req) => {
     const canal = await enviarCorreo({
       to: destinatarios,
       cc,
-      subject: `Freakie Dogs — Anexos F-07 IVA ${periodoTxt}`,
+      subject: `Freakie Dogs — Anexos F-07 IVA y estados de cuenta ${periodoTxt}`,
       body: lineas.join("\n"),
       adjuntos: [{ name: zipName, mimeType: "application/zip", base64: encodeBase64(zipBytes) }],
     });
 
-    const archivos = g.archivos.map((a) => ({ nombre: a.nombre, filas: a.filas, total: a.total }));
-    await registrar({ canal, destinatarios: [...destinatarios, ...cc], archivos, resumen: { ...s, avisos: g.avisos }, ok: true });
-    return json({ ok: true, mes, canal, archivos, resumen: s, avisos: g.avisos });
+    const archivos = [
+      ...g.archivos.map((a) => ({ nombre: a.nombre, filas: a.filas, total: a.total })),
+      ...estados.map((e) => ({ nombre: e.nombre, filas: e.filas, total: e.saldo_final })),
+    ];
+    await registrar({ canal, destinatarios: [...destinatarios, ...cc], archivos, resumen: { ...s, avisos, estados_cuenta: estados }, ok: true });
+    return json({ ok: true, mes, canal, archivos, resumen: s, avisos, estados_cuenta: estados });
   } catch (e) {
     const msg = String((e as Error)?.message ?? e).slice(0, 1000);
     await registrar({ destinatarios, ok: false, error: msg });

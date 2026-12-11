@@ -67,8 +67,9 @@ export const EVENTO_SESION_REQUERIDA = 'freakie:sesion-finanzas-requerida'
 // usuario del ERP vive en memoria y una recarga lo mandaba al login.
 export const EVENTO_SESION_ABIERTA = 'freakie:sesion-finanzas-abierta'
 
-// Roles a los que `erp_admin_sesion` les abre sesión.
-export const ROLES_SESION_FINANZAS = ['admin', 'superadmin', 'ejecutivo', 'rrhh', 'eventos']
+// Roles a los que `erp_admin_sesion` les abre sesión (`contador` desde la
+// migración 20261211b: el proxy lo deja solo en contabilidad y conciliación).
+export const ROLES_SESION_FINANZAS = ['admin', 'superadmin', 'ejecutivo', 'rrhh', 'eventos', 'contador']
 
 // Adjunta el token a cada request sin fijarlo al crear el cliente: así toma
 // la sesión nueva apenas se abre, sin recargar la página.
@@ -103,7 +104,8 @@ export const dbFin = createClient(URL_FIN, KEY_SB, {
 /**
  * Abre la sesión de finanzas con el PIN.
  * Usa `erp_admin_sesion` (NO `staff_login`): tiene freno anti-fuerza-bruta
- * y restringe a admin/superadmin/ejecutivo/rrhh.
+ * y restringe a admin/superadmin/ejecutivo/rrhh/eventos/contador (el proxy
+ * corta por objeto qué puede leer cada uno).
  * @returns {Promise<{token:string, nombre:string, rol:string}>}
  */
 export async function abrirSesionFinanzas(pin) {

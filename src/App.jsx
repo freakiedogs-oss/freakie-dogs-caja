@@ -121,7 +121,7 @@ const ROLE_DEFAULTS = {
   jefe_casa_matriz: ['turno-cm', 'cebolla-dia', 'bpm-temperatura', 'bpm-parametros', 'despacho-operativo', 'recepcion-dte', 'recepcion', 'despacho', 'produccion', 'inventario', 'kardex'],
   cocina: ['mi-desempeno', 'conteo', 'reporte', 'devoluciones'],
   rrhh: ['rrhh', 'horarios', 'planilla', 'recibos-digitales', 'validacion-planilla'],
-  contador: ['gastos', 'conciliacion', 'planilla'],
+  contador: ['libros-contables', 'dtes', 'conciliacion', 'gastos'],
   despachador: ['mi-despacho', 'entregas', 'delivery'],
   motorista: ['mi-despacho', 'entregas', 'delivery'],
   domicilios: ['clientes-domicilio', 'mi-desempeno', 'entregas', 'delivery'],

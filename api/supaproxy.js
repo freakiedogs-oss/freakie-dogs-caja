@@ -183,19 +183,35 @@ const TERCEROS_OBJETOS = new Set([
 // lectura exponen los DTE emitidos (NIT/NRC de clientes) y las compras con
 // DTE; `contabilidad_enviar_anexos` dispara el correo al contador con el
 // secreto interno de la base. Todos se crearon cerrados a anon (solo
-// `erp_finanzas_ro`), así que esta es la única puerta. `contador` figura por
-// si algún día `erp_admin_sesion` le abre sesión; hoy no se la emite.
+// `erp_finanzas_ro`), así que esta es la única puerta.
+// `contabilidad_estado_cuenta` (11-dic-2026, migración 20261211b): movimientos
+// de bank_transacciones del mes por cuenta, para los estados de cuenta que van
+// con los anexos. Es solo lectura: `contador` NO entra a BANCO_OBJETOS (BancoView
+// y sus RPC de escritura), solo a este resumen.
+// Desde 20261211b `erp_admin_sesion` sí le abre sesión a `contador` (Ángel).
 const CONTABILIDAD_OBJETOS = new Set([
   'contabilidad_f07_cf_diario',
   'contabilidad_f07_emitidos',
   'contabilidad_f07_compras',
   'contabilidad_enviar_anexos',
   'contabilidad_envios_recientes',
+  'contabilidad_estado_cuenta',
 ]);
 const ROLES_CONTABILIDAD = new Set(['admin', 'superadmin', 'ejecutivo', 'contador']);
 
+// ── Excepciones puntuales para `contador` (11-dic-2026) ──
+// Objetos de otros gates que necesita una pantalla del contador. Van uno por
+// uno (no se le suma `contador` a ROLES_FINANZAS, que abriría P&L, banco,
+// liquidez y los RPC de escritura de BancoView). Solo vistas de lectura.
+//   v_ajustes_cruce_resumen → Conciliación (ConciliacionView), resumen de ajustes.
+const CONTADOR_EXTRA = new Set([
+  'v_ajustes_cruce_resumen',
+]);
+const ROLES_FINANZAS_Y_CONTADOR = new Set([...ROLES_FINANZAS, 'contador']);
+
 // Devuelve el set de roles con acceso a un objeto gateado, o null si es abierto.
 function rolesRequeridos(objeto) {
+  if (CONTADOR_EXTRA.has(objeto) && FINANZAS_OBJETOS.has(objeto)) return ROLES_FINANZAS_Y_CONTADOR;
   if (FINANZAS_OBJETOS.has(objeto)) return ROLES_FINANZAS;
   if (BANCO_OBJETOS.has(objeto)) return ROLES_FINANZAS;
   if (TERCEROS_OBJETOS.has(objeto)) return ROLES_RRHH;
