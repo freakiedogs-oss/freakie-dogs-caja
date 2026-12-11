@@ -1,5 +1,21 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 11-Dic-2026 — 🧾 Anexos F-07 para Angel: descarga en Libros Contables + correo automático el día 5
+- **Por qué:** Angel tiene que recibir cada mes los anexos del F-07 que arma el ERP. Hasta ahora salían de scripts sueltos (gen_ventas.py / gen_compras.py), y los «anexos borrador» de Libros Contables leían `pos_cuentas`, donde no están las ventas de QUANTO (ene–jul) ni la exportación, y además tenían el layout mal.
+- **Lógica única:** `supabase/functions/_shared/anexosF07.js` (JS puro). Lo importan la PWA (`src/lib/reportesContabilidad.js`) y la Edge Function, así que lo que se descarga es lo mismo que le llega a Angel. Genera 5 CSV en el formato que Angel ya presentó con éxito: `;`, sin encabezado, CRLF, windows-1252, fecha d/mm/aaaa. Son anexo 2 consumidor final (incluye la exportación 11 en la col. R), anexo 1 contribuyentes, anexo 3 compras (Q;R;S;T), casilla 161 (anexo 6) y casilla 163 (anexo 8). También arma el resumen del mes: débito, crédito, percepción, anticipo y pago a cuenta = ventas sin IVA ni propina × 1.75 %. Probado ida y vuelta contra los 5 archivos de Angel y contra las salidas 2026 de los scripts Python: coinciden byte a byte.
+- **BD** (`20261211a_contabilidad_anexos_f07`, **sin aplicar**):
+  - RPC `contabilidad_f07_cf_diario`, `_emitidos` y `_compras`, cerrados a anon y abiertos solo a `erp_finanzas_ro`, más un gate nuevo `CONTABILIDAD_OBJETOS` en `api/supaproxy.js`.
+  - Tablas `contabilidad_config` (destinatarios, que se cargan aparte y nunca van al repo), `contabilidad_clasificacion_proveedor` (semilla de 71 NIT con la clasificación de Angel de dic-2025) y `contabilidad_envios` (bitácora).
+  - RPC `contabilidad_enviar_anexos(mes)` para el botón, con un freno de 2 min.
+  - pg_cron `contabilidad-anexos-f07-mensual`, día 5 a las 14:07 UTC.
+- **Ventas = UNIÓN de QUANTO + POS, sin corte por fecha:** el POS entró por sucursal; QUANTO tiene datos hasta el 30-jul y dte_service arranca el 7-jul, sin ningún código repetido entre los dos. Un corte rígido el 10-jul perdía ventas.
+- **Correo:** se usa el mismo mecanismo que ya manda los DTE (Apps Script + GmailApp en la cuenta de Freakie), pero con un script **aparte** (`docs/apps-script/mailer-contador.gs`) para no tocar el mailer fiscal. Si ese script no está configurado, cae a Resend. **Pendiente de despliegue:** publicar el Apps Script, cargar los secrets de la función y los destinatarios, aplicar la migración y desplegar `anexos-contador-mensual` con `--no-verify-jwt`.
+- **UI:** Libros Contables abre en la pestaña «🧾 Anexos F-07» (`AnexosF07Panel.jsx`). Tiene período, KPIs del mes, filas y total por archivo, descarga de cada CSV, ZIP (`jszip`, dependencia nueva), botón «Enviar al contador ahora» y los últimos envíos.
+- **Abierto:**
+  - El anexo de compras sale solo de `compras_dte`, por fecha de emisión. Angel incluye documentos físicos (clase 1/2) y asigna el mes según su registro.
+  - No hay comprobantes 07 de tarjetas en `compras_dte`, así que la casilla 161 sale vacía, con aviso.
+  - `erp_admin_sesion` no le abre sesión al rol `contador`.
+
 ## 11-Dic-2026 — 🧾 IVA y pago a cuenta 2026: cuadro de Angel recalculado + memoria fiscal
 - **Por qué:** no se pagaba IVA desde enero; Angel mandó un cuadro ene–sep para la amnistía y a Jose no le cuadraban ventas ni compras.
 - **Entregado:** Google Sheet «Freakie Dogs — IVA y Pago a Cuenta 2026» (Drive freakiedogs@gmail.com) con Resumen (formato Angel), Comparación con Angel, Amnistía y plan, Ventas, Compras, Cálculo F-07, Parámetros, Libro de Compras de Angel, 668 CCF faltantes y Guía. Memoria fiscal nueva: `docs/fiscal/IVA_EL_SALVADOR.md` (reglas, fuentes de datos del ERP, hallazgos).

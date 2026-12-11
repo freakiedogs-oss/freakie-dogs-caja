@@ -178,12 +178,29 @@ const TERCEROS_OBJETOS = new Set([
   'cuenta_tercero_set_activo',
 ]);
 
+// ── Gate de contabilidad (anexos F-07) ──
+// Agregadas 11-dic-2026 con «Libros Contables → Anexos F-07». Los tres RPC de
+// lectura exponen los DTE emitidos (NIT/NRC de clientes) y las compras con
+// DTE; `contabilidad_enviar_anexos` dispara el correo al contador con el
+// secreto interno de la base. Todos se crearon cerrados a anon (solo
+// `erp_finanzas_ro`), así que esta es la única puerta. `contador` figura por
+// si algún día `erp_admin_sesion` le abre sesión; hoy no se la emite.
+const CONTABILIDAD_OBJETOS = new Set([
+  'contabilidad_f07_cf_diario',
+  'contabilidad_f07_emitidos',
+  'contabilidad_f07_compras',
+  'contabilidad_enviar_anexos',
+  'contabilidad_envios_recientes',
+]);
+const ROLES_CONTABILIDAD = new Set(['admin', 'superadmin', 'ejecutivo', 'contador']);
+
 // Devuelve el set de roles con acceso a un objeto gateado, o null si es abierto.
 function rolesRequeridos(objeto) {
   if (FINANZAS_OBJETOS.has(objeto)) return ROLES_FINANZAS;
   if (BANCO_OBJETOS.has(objeto)) return ROLES_FINANZAS;
   if (TERCEROS_OBJETOS.has(objeto)) return ROLES_RRHH;
   if (DTE_OBJETOS.has(objeto)) return ROLES_DTE;
+  if (CONTABILIDAD_OBJETOS.has(objeto)) return ROLES_CONTABILIDAD;
   if (RRHH_OBJETOS.has(objeto)) return ROLES_RRHH;
   return null;
 }

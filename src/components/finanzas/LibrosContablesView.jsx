@@ -3,20 +3,23 @@ import { STORES } from '../../config'
 import {
   cargarVentas, cargarCompras,
   libroVentasCSV, libroComprasCSV, f14ResumenCSV, resumenCodigosGeneracionCSV,
-  anexoConsumidorFinalCSV, anexoContribuyentesCSV, anexoComprasCSV,
   excelRespaldoBlob, descargar, r2,
 } from '../../lib/reportesContabilidad'
+import AnexosF07Panel from './AnexosF07Panel'
 
 /**
  * LibrosContablesView — Reportes de contabilidad para el contador (Ángel).
  *
- * Libro de Ventas (por sucursal o consolidado) + Libro de Compras (consolidado)
- * + Anexos DGII + Excel de respaldo + F-14 resumen IVA.
+ * Pestaña «Libros»: Libro de Ventas (por sucursal o consolidado) + Libro de
+ * Compras (consolidado) + Excel de respaldo + F-14 resumen IVA.
+ * Pestaña «Anexos F-07» (11-dic-2026): los 5 CSV para el portal DGII, ZIP y
+ * envío al contador → AnexosF07Panel (mismo generador que el correo del día 5).
  *
  * Ventas → pos_cuentas (por store_code). Compras → compras_dte (consolidado).
  * Acceso: contador, ejecutivo, admin, superadmin.
  *
- * ⚠️ Los Anexos DGII son BORRADOR — layout a confirmar con Ángel.
+ * Los anexos DGII borrador que vivían acá (sobre pos_cuentas) se reemplazaron
+ * por la pestaña Anexos F-07 (QUANTO + POS + compras_dte, formato de Ángel).
  */
 
 const c = {
@@ -38,6 +41,7 @@ function mesActual() {
 const SUCURSALES_VENTA = ['M001', 'S001', 'S002', 'S003', 'S004', 'S006']
 
 export default function LibrosContablesView({ user }) {
+  const [tab, setTab] = useState('anexos') // 'anexos' | 'libros'
   const [mes, setMes] = useState(mesActual())
   const [storeCode, setStoreCode] = useState('') // '' = consolidado
   const [loading, setLoading] = useState(false)
@@ -87,8 +91,21 @@ export default function LibrosContablesView({ user }) {
     <div style={{ background: c.bg, minHeight: '100vh', color: c.text, padding: 16, maxWidth: 900, margin: '0 auto' }}>
       <h1 style={{ fontSize: 22, fontWeight: 800, margin: '4px 0 2px' }}>📒 Libros Contables</h1>
       <p style={{ color: c.textDim, fontSize: 13, marginTop: 0 }}>
-        Libro de Ventas, Libro de Compras y Anexos DGII para el contador. Ventas por sucursal o consolidado; compras consolidadas.
+        Libro de Ventas, Libro de Compras y Anexos F-07 (DGII) para el contador.
       </p>
+
+      <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+        {[['anexos', '🧾 Anexos F-07'], ['libros', '📗 Libros y respaldo']].map(([k, label]) => (
+          <button key={k} onClick={() => setTab(k)}
+            style={{ ...btn, background: tab === k ? c.text : c.input, color: tab === k ? '#111' : c.textDim, border: `1px solid ${tab === k ? c.text : c.border}` }}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'anexos' && <AnexosF07Panel />}
+
+      {tab === 'libros' && <>
 
       {/* Controles */}
       <div style={cardStyle}>
@@ -144,8 +161,6 @@ export default function LibrosContablesView({ user }) {
               <div style={{ fontWeight: 700, marginBottom: 8, color: c.text }}>📗 Ventas · {sucLabel}</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <button style={btnDesc} onClick={dl(() => libroVentasCSV({ ventas: data.ventas, mes, storeCode: storeCode || null }))}>⬇️ Libro de Ventas (CSV legible)</button>
-                <button style={btnDesc} onClick={dl(() => anexoConsumidorFinalCSV({ ventas: data.ventas, mes, storeCode: storeCode || null }))}>⬇️ Anexo Consumidor Final (DGII) <Beta /></button>
-                <button style={btnDesc} onClick={dl(() => anexoContribuyentesCSV({ ventas: data.ventas, mes, storeCode: storeCode || null }))}>⬇️ Anexo Contribuyentes / CCF (DGII) <Beta /></button>
               </div>
             </div>
 
@@ -153,7 +168,6 @@ export default function LibrosContablesView({ user }) {
               <div style={{ fontWeight: 700, marginBottom: 8, color: c.text }}>📕 Compras · Consolidado</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <button style={btnDesc} onClick={dl(() => libroComprasCSV({ compras: data.compras, mes }))}>⬇️ Libro de Compras (CSV legible)</button>
-                <button style={btnDesc} onClick={dl(() => anexoComprasCSV({ compras: data.compras, mes }))}>⬇️ Anexo de Compras (DGII) <Beta /></button>
               </div>
             </div>
 
@@ -167,9 +181,8 @@ export default function LibrosContablesView({ user }) {
           </div>
 
           <p style={{ color: c.textDim, fontSize: 11, marginTop: 12 }}>
-            <Beta /> Los Anexos DGII y el F-14 son <b>borrador</b>: el layout exacto de campos (IVA-incluido vs. neto en Consumidor Final,
-            NIT de cliente en CCF, clasificación de renta en compras, remanente) queda <b>pendiente de confirmar con Ángel</b>.
-            El Libro de Ventas/Compras legibles y el Excel de respaldo ya son de uso directo.
+            <Beta /> El F-14 es <b>borrador</b> (no considera remanente ni retenciones). Los anexos para el portal DGII están
+            en la pestaña <b>Anexos F-07</b>. El Libro de Ventas/Compras legibles y el Excel de respaldo ya son de uso directo.
           </p>
         </>
       )}
@@ -179,6 +192,7 @@ export default function LibrosContablesView({ user }) {
           Elegí el mes y la sucursal, y pulsá <b>Cargar período</b> para generar los reportes.
         </div>
       )}
+      </>}
     </div>
   )
 }

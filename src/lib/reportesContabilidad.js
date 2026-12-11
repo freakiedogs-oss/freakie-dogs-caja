@@ -11,12 +11,14 @@
 //               Las compras NO están etiquetadas por sucursal → SIEMPRE
 //               consolidado a nivel empresa (así se declara a Hacienda).
 //
-// ⚠️  SCAFFOLD. El layout exacto de los Anexos DGII (clasificación de renta,
-//     tipo de operación, IVA-incluido vs. neto en Consumidor Final, etc.) queda
-//     PENDIENTE DE CONFIRMAR con Ángel. Los campos dudosos van marcados abajo.
+// Anexos F-07 (11-dic-2026): formato final validado con los archivos que Ángel
+//     presentó; lógica compartida en supabase/functions/_shared/anexosF07.js.
+//     Libro de Ventas / Excel / F-14 de abajo siguen leyendo pos_cuentas.
 // ============================================================================
 
 import { db } from '../supabase'
+import { dbFin } from '../supabaseFinanzas'
+import { generarAnexosF07, encodeCp1252, rangoMesF07 } from '../../supabase/functions/_shared/anexosF07.js'
 import { STORES } from '../config'
 
 // ── Identidad fiscal del emisor (fuente de verdad: src/pos/print/printService.js EMISOR) ──
@@ -297,97 +299,79 @@ export function f14ResumenCSV({ ventas, compras, mes, storeCode }) {
 }
 
 // ============================================================================
-// ANEXOS DGII (borrador — layout a confirmar con Ángel)
-// CSV sin encabezado, separador ';', CRLF, para carga al portal DGII.
+// ANEXOS F-07 (IVA mensual) — formato validado con Ángel (11-dic-2026)
+// ----------------------------------------------------------------------------
+// La lógica vive en supabase/functions/_shared/anexosF07.js (funciones puras),
+// compartida con la Edge Function `anexos-contador-mensual` que se los manda
+// por correo el día 5. Acá solo se cargan los datos y se arma la descarga.
+//
+// Fuentes (RPC de la migración 20261211a, cerrados a anon → van por `dbFin`,
+// que pasa por el gate de finanzas del proxy):
+//   contabilidad_f07_cf_diario  facturas 01 por día y fuente (QUANTO + POS)
+//   contabilidad_f07_emitidos   CCF/NC/ND/exportación (QUANTO + POS)
+//   contabilidad_f07_compras    compras_dte recibidas por Freakie (03/05/06/07)
+// Los anexos de pos_cuentas que había acá (borrador) se reemplazaron: pos_cuentas
+// no tiene las ventas de QUANTO (ene–jul) ni la exportación.
 // ============================================================================
-const sinGuiones = (s) => String(s || '').replace(/[-\s]/g, '')
+export {
+  generarAnexosF07, resumenF07, encodeCp1252, toCsvF07, fechaF07, f2,
+  filasConsumidorFinal, filasContribuyentes, filasCompras, filasCasilla161, filasCasilla163,
+  clasificacionRenta, correlativoControl, rangoMesF07, mesAnteriorSV,
+} from '../../supabase/functions/_shared/anexosF07.js'
 
-// Anexo Consumidor Final (Facturas 01) — 1 fila por día.
-export function anexoConsumidorFinalCSV({ ventas, mes, storeCode }) {
-  const fac = ventas.filter((v) => v.tipo === '01')
-  const porDia = {}
-  for (const v of fac) {
-    const d = (porDia[v.fecha] ||= { docs: [], gravada: 0 })
-    d.docs.push(v); d.gravada += v.gravadaConIva
+async function rpcPaginado(fn, args) {
+  const out = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await dbFin.rpc(fn, args).range(from, from + PAGE - 1)
+    if (error) throw error
+    if (!data || data.length === 0) break
+    out.push(...data)
+    if (data.length < PAGE) break
   }
-  const rows = []
-  for (const f of Object.keys(porDia).sort()) {
-    const d = porDia[f]
-    const ctrls = d.docs.map((x) => x.dte_numero_control).filter(Boolean).sort()
-    const [dd, mm, yy] = [f.slice(8, 10), f.slice(5, 7), f.slice(0, 4)]
-    rows.push([
-      `${dd}/${mm}/${yy}`,  // 1 Fecha emisión
-      '4',                   // 2 Clase documento (4 = DTE)
-      '01',                  // 3 Tipo documento
-      sinGuiones(ctrls[ctrls.length - 1] || ''), // 4 Nº control (último del día)
-      d.docs[0]?.dte_sello || '',                 // 5 Sello recepción
-      sinGuiones(d.docs[0]?.dte_uuid || ''),      // 6 Cód. generación del
-      sinGuiones(d.docs[d.docs.length - 1]?.dte_uuid || ''), // 7 Cód. generación al
-      ctrls[0] || '', ctrls[ctrls.length - 1] || '', // 8-9 Nº doc del/al
-      '',                    // 10 Nº máquina
-      '0.00',                // 11 Ventas exentas
-      '0.00',                // 12 Internas exentas no sujetas
-      '0.00',                // 13 No sujetas
-      money(d.gravada),      // 14 ⚠️ Ventas gravadas locales (IVA incluido — CONFIRMAR)
-      '0.00', '0.00', '0.00', '0.00', '0.00', // 15-19 export/zonas francas/terceros
-      money(d.gravada),      // 20 Total ventas
-      '1',                   // 21 Tipo operación (⚠️ confirmar)
-      '2',                   // 22 Tipo ingreso (⚠️ confirmar)
-      '2',                   // 23 Nº anexo
-    ])
-  }
-  return { filename: `anexo_consumidor_final_${storeCode || 'consolidado'}_${mes}.csv`, mime: 'text/csv;charset=utf-8', content: toCSV(rows, ';', '\r\n') }
+  return out
 }
 
-// Anexo Contribuyentes / CCF (03) — 1 fila por documento.
-export function anexoContribuyentesCSV({ ventas, mes, storeCode }) {
-  const ccf = ventas.filter((v) => v.tipo === '03')
-  const rows = ccf.map((v) => {
-    const f = v.fecha
-    const [dd, mm, yy] = [f.slice(8, 10), f.slice(5, 7), f.slice(0, 4)]
-    return [
-      `${dd}/${mm}/${yy}`, '4', '03',
-      sinGuiones(v.dte_numero_control || ''),  // Nº control
-      v.dte_sello || '',                        // Sello
-      sinGuiones(v.dte_uuid || ''), sinGuiones(v.dte_uuid || ''), // CG del/al
-      '',                                       // ⚠️ NIT/NRC cliente (no guardado en pos_cuentas — CONFIRMAR)
-      v.cliente_nombre || '',
-      '0.00', '0.00',                           // exentas / no sujetas
-      money(v.neto),                            // ventas gravadas (neto)
-      money(v.ivaContenido),                    // débito fiscal
-      '0.00', '0.00',                           // ventas/débito terceros
-      money(v.brutoConIva),                     // total
-      '', '1', '2', '1',                        // DUI / tipo op / tipo ingreso / Nº anexo
-    ]
-  })
-  return { filename: `anexo_ccf_${storeCode || 'consolidado'}_${mes}.csv`, mime: 'text/csv;charset=utf-8', content: toCSV(rows, ';', '\r\n') }
+/** Carga las filas fuente y genera los 5 anexos del mes 'YYYY-MM'. */
+export async function cargarAnexosF07({ mes }) {
+  const { desde, hasta } = rangoMesF07(mes)
+  const args = { p_desde: desde, p_hasta: hasta }
+  const [cfDiario, emitidos, compras] = await Promise.all([
+    rpcPaginado('contabilidad_f07_cf_diario', args),
+    rpcPaginado('contabilidad_f07_emitidos', args),
+    rpcPaginado('contabilidad_f07_compras', args),
+  ])
+  return generarAnexosF07({ mes, cfDiario, emitidos, compras })
 }
 
-// Anexo de Compras (crédito fiscal) — 1 fila por documento.
-export function anexoComprasCSV({ compras, mes }) {
-  // ⚠️ Clasificación de renta (R/S/T) por defecto — Ángel debe revisar.
-  const CLASIF = { R: '1', S: '4', T: '5' }
-  const rows = compras
-    .filter((c) => ['03', '05', '06'].includes(c.tipo))
-    .map((c) => {
-      const f = c.fecha
-      const [dd, mm, yy] = [f.slice(8, 10), f.slice(5, 7), f.slice(0, 4)]
-      return [
-        `${dd}/${mm}/${yy}`, '4', c.tipo,
-        sinGuiones(c.codigo_generacion || c.numero_control || ''),
-        sinGuiones(c.proveedor_nit || ''),
-        c.proveedor_nombre || '',
-        money(c.exenta), '0.00', '0.00',        // internas exentas / internaciones / importaciones exentas
-        money(c.gravada),                        // compras internas gravadas
-        '0.00', '0.00', '0.00',                  // internaciones/importaciones gravadas
-        money(c.iva),                            // crédito fiscal
-        money(c.total),                          // total
-        '',                                      // DUI
-        '1', CLASIF.R, CLASIF.S, CLASIF.T,       // ⚠️ tipo op / clasif / sector / tipo costo-gasto
-        '3',                                     // Nº anexo (compras)
-      ]
-    })
-  return { filename: `anexo_compras_${mes}.csv`, mime: 'text/csv;charset=utf-8', content: toCSV(rows, ';', '\r\n') }
+/** Un anexo → descarga en windows-1252 (ANSI), como lo pide el portal DGII. */
+export function anexoF07Descarga(archivo) {
+  return {
+    filename: archivo.nombre,
+    blob: new Blob([encodeCp1252(archivo.csv)], { type: 'text/csv;charset=windows-1252' }),
+  }
+}
+
+/** Los 5 anexos en un ZIP (jszip se carga recién al pedirlo). */
+export async function anexosF07Zip({ mes, archivos }) {
+  const { default: JSZip } = await import('jszip')
+  const zip = new JSZip()
+  for (const a of archivos) zip.file(a.nombre, encodeCp1252(a.csv))
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
+  return { filename: `ANEXOS_F07_FREAKIE_${String(mes).replace('-', '')}.zip`, blob }
+}
+
+/** Botón «Enviar al contador ahora»: la base dispara la Edge Function con su secreto. */
+export async function enviarAnexosContador({ mes }) {
+  const { data, error } = await dbFin.rpc('contabilidad_enviar_anexos', { p_mes: mes })
+  if (error) throw error
+  return data
+}
+
+/** Últimos envíos + cuántos destinatarios hay configurados (sin exponer direcciones). */
+export async function cargarEnviosContador() {
+  const { data, error } = await dbFin.rpc('contabilidad_envios_recientes', { p_limit: 12 })
+  if (error) throw error
+  return data || { destinatarios_configurados: 0, activo: false, envios: [] }
 }
 
 // ============================================================================
