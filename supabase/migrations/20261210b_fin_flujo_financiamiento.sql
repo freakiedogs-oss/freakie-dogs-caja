@@ -282,7 +282,7 @@ declare
   k text := btrim(p_contraparte);
   v_num text := substring(btrim(p_contraparte) from '^(?:TEF|T365)[^:]*:\s*([0-9]{6,12})\s*$');
   v_nom text := btrim(substring(btrim(p_contraparte) from '^T365 A:\s*(.+)$'));
-  v_rel text; v_cat text; v_id bigint; v_cta text;
+  v_rel text; v_cat text; v_id uuid; v_cta text;
 begin
   if k is null or k = '' then raise exception 'Falta la contraparte'; end if;
   case p_categoria

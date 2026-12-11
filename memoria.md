@@ -1,5 +1,12 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 11-Dic-2026 — 🔁 Flujo de caja: respuestas de Jose aplicadas (migración `20261211a`)
+- **Agrícola:** las transferencias con «FREAKIE DOGS SA DE CV» son con la cuenta del Agrícola: el rotativo sale y regresa casi enseguida; el decreciente cobra ~$3,400/mes. La proyección resta esa cuota (`v_cuota_agricola`, también en `grupos.cuota_agricola_mes`); el rotativo no se proyecta.
+- **Salario de socios:** 113363337 (Cesar) y 117966465 (Francisco), $1,500 quincenal c/u = nueva categoría `salario_socios`, va en la operación (no es repago). Lo demás a cuentas de socios sigue como repago a socios.
+- **Sin clasificar:** Flora Rodríguez = pan de hot dog (costo_comida); José Peña = transporte (gastos_logisticos); Corporación Avani y todo lo que diga «Olímpica» (texto del banco o `bank_comprobantes.concepto/notas`) = `local_olimpica` (local nuevo, inversión, no se proyecta). Hoy solo 2 comprobantes dicen Olímpica y no están ligados a un movimiento del banco.
+- **Fix:** `fn_fin_tercero_categorizar` declaraba el id como bigint; la tabla usa uuid → el selector del dashboard fallaba al actualizar una cuenta existente. Corregido.
+- **Lectura (sep–nov):** operación +$23.3K/mes (sin clasificar baja a $21.5K); financiamiento neto −$24.2K/mes. Saldo proyectado jun-27 ≈ −$25K (−$99K pagando la CxP vencida). Pendiente: Jose revisa las otras dos cuentas grandes (200143998, 200973089).
+
 ## 10-Dic-2026 (2) — 🔁 Flujo de caja: operación vs financiamiento, efectivo de sucursales y categorizar sin clasificar
 - **Por qué:** Jose: «varias salidas son repagos de préstamos de corto plazo a Kaeru, Kako, socios… los $32K que faltan suenan muy alto; los gastos en efectivo no se ven; las salidas sin clasificar hay que categorizarlas».
 - **Clasificación nueva (`v_liquidez_movimientos`, migración `20261210b`):** entradas de financiamiento = cuenta propia Freakie (T365 DE FREAKIE DOGS, probablemente Agrícola), Kaeru/Kako, depósitos de Jose que no son venta (`T365 DE: JOSE ISART` sigue siendo venta en efectivo), otros. Salidas de financiamiento = traspaso a cuenta propia, repago a socios (cuentas `ejecutivo`), Kaeru/Kako (201589959, 201620788), cuotas de préstamo (incl. `PAGO EXTR.PRINCIPAL`), tarjeta de crédito (también `PAGO 4195-38**-…`). Planilla también = cuentas que aparecen en `planilla_validacion`/`empleados` y cuentas de ahorro personales `1xxxxxxxx` pagadas en quincena (días 14-16, 29-2) por ≤ $700. Tigo → costo fijo.

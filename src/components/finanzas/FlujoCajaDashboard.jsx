@@ -26,7 +26,7 @@ const ENT_OP = [
   ['transferencia', 'Transferencias y links de pago'],
 ]
 const ENT_FIN = [
-  ['fin_cuenta_propia', 'Desde cuenta propia Freakie (Agrícola)'],
+  ['fin_cuenta_propia', 'Del Agrícola (rotativo que regresa)'],
   ['fin_kaeru_kako', 'Préstamos de Kaeru / Kako'],
   ['fin_socios', 'Aportes de socios'],
   ['otro_ingreso', 'Otros (remesas, abonos)'],
@@ -36,16 +36,18 @@ const SAL_OP = [
   ['insumo_venta', 'Empaque e insumos'],
   ['compras_efectivo_suc', 'Compras en efectivo en sucursal'],
   ['planilla', 'Planilla (banco + efectivo)'],
+  ['salario_socios', 'Salario de socios (Cesar y Francisco)'],
   ['costo_fijo', 'Alquileres y servicios'],
   ['gastos_operativos', 'Gastos operativos (gas, transporte, limpieza…)'],
   ['impuestos', 'Impuestos'],
   ['activo_fijo', 'Equipo e inversión'],
+  ['local_olimpica', 'Local nuevo Olímpica'],
   ['sin_clasificar', 'Sin clasificar'],
 ]
 const SAL_FIN = [
   ['repago_socios', 'Repago a socios'],
   ['repago_kaeru_kako', 'Repago a Kaeru / Kako'],
-  ['traspaso_cuenta_propia', 'A cuenta propia Freakie (cuotas Agrícola)'],
+  ['traspaso_cuenta_propia', 'Al Agrícola (rotativo + cuota decreciente)'],
   ['prestamo_bancario', 'Cuotas de préstamos'],
   ['tarjeta_credito', 'Tarjeta de crédito'],
   ['gasto_financiero', 'Otros cargos financieros'],
@@ -387,8 +389,8 @@ export default function FlujoCajaDashboard() {
         </div>
         <div style={{ fontSize: 12, color: C.ink2, marginTop: 4, lineHeight: 1.5 }}>
           Promedio {rango}: vende {fmt(ventaB)} (incluye {fmt(inP('efectivo_sucursal'))} en efectivo que la sucursal gasta antes de depositar)
-          y la operación cuesta {fmt(salOpB)}. Por financiamiento entraron {fmt(finInB)} (cuenta propia, Kaeru/Kako, socios) y salieron {fmt(salFinB)}
-          ({fmt(repagos)} a socios y Kaeru/Kako, {fmt(p.traspaso_cuenta_propia)} a la cuenta propia, {fmt(n0(p.prestamo_bancario) + n0(p.tarjeta_credito))} cuotas y tarjeta).
+          y la operación cuesta {fmt(salOpB)}. Por financiamiento entraron {fmt(finInB)} (rotativo Agrícola, Kaeru/Kako, socios) y salieron {fmt(salFinB)}
+          ({fmt(repagos)} a socios y Kaeru/Kako, {fmt(p.traspaso_cuenta_propia)} al Agrícola —el rotativo regresa, la cuota del decreciente es ~{fmt(d.grupos?.cuota_agricola_mes ?? 3400)}—, {fmt(n0(p.prestamo_bancario) + n0(p.tarjeta_credito))} cuotas y tarjeta).
           {n0(p.sin_clasificar) > 0 && <> Todavía hay {fmt(p.sin_clasificar)}/mes sin clasificar dentro de los costos: categorizalos abajo.</>}
           {' '}Si sigue igual, a {mesCorto(ultimo.mes)} el banco estaría en {fmt(ultimo.saldo_fin)}
           {vencida > 0 && <>, y en {fmt(ultimo.saldo_fin_pagando_atraso)} si además se pone al día con los {fmt(vencida)} vencidos a proveedores</>}.
@@ -407,19 +409,20 @@ export default function FlujoCajaDashboard() {
           sub={`Entra ${fmtK(finInB)} · sale ${fmtK(salFinB)} por mes`}
           tip="Préstamos y traspasos que entran (cuenta propia Agrícola, Kaeru/Kako, socios, remesas) menos repagos a socios y Kaeru/Kako, traspasos a cuenta propia, cuotas de préstamos y tarjeta de crédito." />
         <Kpi titulo="🤝 Repago a socios" valor={fmt(p.repago_socios)} sub="por mes · cuentas de socios/ejecutivos"
-          tip="Transferencias a las cuentas personales de los socios. Según la tabla de préstamos son abonos a deudas con socios (préstamos y salarios no pagados)." />
+          tip="Transferencias a las cuentas personales de los socios que no son salario: abonos a deudas con socios. El salario de Cesar y Francisco va aparte, en la operación." />
         <Kpi titulo="📋 CxP vencida" valor={fmt(vencida)} color={vencida > 0 ? '#f87171' : C.ink}
           sub={cxp ? `+ ${fmt(n0(cxp.vence_7) + n0(cxp.vence_8_14))} vence en 14 días` : 'facturas ya vencidas'}
           tip="Saldo de facturas de proveedores cuya fecha de pago (emisión + plazo de la regla del proveedor) ya pasó." />
         <Kpi titulo={`🔮 Saldo a ${mesCorto(ultimo.mes)}`} valor={fmt(ultimo.saldo_fin)} color={n0(ultimo.saldo_fin) < 0 ? '#f87171' : '#4ade80'}
           sub="Proyectado, sin préstamos nuevos"
-          tip="Saldo BAC de hoy + resultado de la operación + cuotas, tarjeta y repago a socios al ritmo actual. No proyecta préstamos nuevos ni el ida y vuelta con Kaeru/Kako y la cuenta propia." />
+          tip="Saldo BAC de hoy + resultado de la operación − cuotas, tarjeta, repago a socios y la cuota del decreciente Agrícola. No proyecta préstamos nuevos, el rotativo (sale y regresa) ni el ida y vuelta con Kaeru/Kako." />
         <Kpi titulo="🍔 Venta POS del mes" valor={fmt(enCurso?.venta_pos)} sub={`Proyectada · ${mesCorto(ultimoReal?.mes || base.hasta)} cerró ${fmt(ultimoReal?.venta_pos)}`}
           tip="Venta POS del mes en curso + promedio diario de los 3 últimos meses para los días que faltan." />
         <Kpi titulo="🥩 Comida + empaque por mes" valor={fmt(comida)}
           sub={ventaB ? `$${Math.round(comida / ventaB * 100)} de cada $100 de venta` : ''}
           tip="Pagos del banco a proveedores de comida y empaque (promedio 3 meses). Categoría según BancoView, la cuenta del proveedor o la categoría de sus facturas." />
-        <Kpi titulo="👥 Planilla por mes" valor={fmt(p.planilla)} sub={ventaB ? `$${Math.round(n0(p.planilla) / ventaB * 100)} de cada $100 de venta` : ''}
+        <Kpi titulo="👥 Planilla por mes" valor={fmt(n0(p.planilla) + n0(p.salario_socios))}
+          sub={`${ventaB ? `$${Math.round((n0(p.planilla) + n0(p.salario_socios)) / ventaB * 100)} de cada $100 de venta · ` : ''}socios ${fmt(p.salario_socios)}`}
           tip="Planilla del banco (cuentas de empleados, incluidas las que salen en las planillas cargadas) + salarios, propinas y eventuales pagados en efectivo en la sucursal." />
         <Kpi titulo="💵 Gastado en efectivo en sucursales" valor={fmt(inP('efectivo_sucursal'))}
           sub={`por mes · ${mesCorto(ultimoReal?.mes || base.hasta)}: ${fmt(ultimoReal?.gastos_sucursal_efectivo)}`}
@@ -449,8 +452,8 @@ export default function FlujoCajaDashboard() {
         <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 2 }}>📒 Detalle por categoría</div>
         <div style={{ fontSize: 11, color: C.ink2, marginBottom: 8, lineHeight: 1.5 }}>
           Proyección = promedio {rango}. Tarjeta, efectivo y transferencias por día; PedidosYa {fmt(base.peya_por_viernes)} por viernes;
-          comida, empaque, gastos operativos y compras en efectivo como % de la venta; planilla, alquileres, cuotas, tarjeta y repago a socios fijos.
-          No se proyectan préstamos nuevos, el ida y vuelta con Kaeru/Kako y la cuenta propia, ni inversiones.
+          comida, empaque, gastos operativos y compras en efectivo como % de la venta; planilla, salario de socios, alquileres, cuotas, tarjeta y repago a socios fijos;
+          Agrícola = cuota del decreciente ({fmt(d.grupos?.cuota_agricola_mes ?? 3400)}/mes). No se proyectan préstamos nuevos, el rotativo, el ida y vuelta con Kaeru/Kako ni inversiones (equipo, local Olímpica).
           El mes en curso suma lo real hasta el {fmtFecha(caja.fecha_saldo)} y proyecta los días que faltan.
         </div>
         <TablaMeses meses={meses} />
