@@ -1,5 +1,12 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 11-Dic-2026 — 🧾 IVA y pago a cuenta 2026: cuadro de Angel recalculado + memoria fiscal
+- **Por qué:** no se pagaba IVA desde enero; Angel mandó un cuadro ene–sep para la amnistía y a Jose no le cuadraban ventas ni compras.
+- **Entregado:** Google Sheet «Freakie Dogs — IVA y Pago a Cuenta 2026» (Drive freakiedogs@gmail.com) con Resumen (formato Angel), Comparación con Angel, Amnistía y plan, Ventas, Compras, Cálculo F-07, Parámetros, Libro de Compras de Angel, 668 CCF faltantes y Guía. Memoria fiscal nueva: `docs/fiscal/IVA_EL_SALVADOR.md` (reglas, fuentes de datos del ERP, hallazgos).
+- **Hallazgos:** Angel calcula IVA sobre ventas CON IVA × 13 % (IVA sobre IVA) y el 1.75 % también sobre ventas con IVA; ene–jul excluye PeYa y ago–sep la incluye; su libro de compras omite 668 CCF del ERP (≈$22.1K de IVA). **PeYa no tiene DTE en todo 2026** (ni en Quanto ni en el POS) y el delivery propio deja $9–15K/mes sin DTE desde sep.
+- **Números (todo incluido):** IVA ene–nov ≈$99.3K; IVA + F-14 ene–sep ≈$143.7K (Angel: $160.9K), oct–nov ≈$36.3K. Sin las ventas sin DTE el IVA cae a ≈$16K: la decisión sobre PeYa es la que más mueve el número.
+- **Amnistía D.L. 690:** cubre hasta sep-2026, perdona multas e intereses (no el impuesto); plan de 10 % de prima + 8 cuotas; según la prensa vence el 11-dic-2026.
+
 ## 10-Dic-2026 — 📊 Dashboard de Pagos & CxP rehecho: flujo de caja mensual real + 6 meses proyectados
 - **Por qué:** Jose no le encontraba sentido a los ratios (cobertura 40 %, días de caja). Pidió claridad, más KPIs, gráfica de entradas/salidas reales y proyección de 6 meses con PeYa los viernes, préstamos, efectivo de sucursales y categorías (comida, empaque…).
 - **Pantalla** (`FlujoCajaDashboard.jsx`, reemplaza a `LiquidezDashboard`): frase corta «cada mes faltan $X», 10 KPI en dólares (caja, falta por mes, otros ingresos, CxP vencida, saldo proyectado, venta POS, comida+empaque, planilla, préstamos, efectivo pagado en sucursales), gráfica de barras entradas vs salidas por mes, gráfica de falta/sobra + saldo BAC (con escenario pagando la CxP vencida), tabla por categoría (real/en curso/proyectado), vencimientos CxP y salidas sin clasificar.
