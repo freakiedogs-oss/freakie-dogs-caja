@@ -12,7 +12,11 @@
   - Gmail jul–dic, 40 pedidos: $3,178.88; 37 de esos pedidos no están en el ERP.
   - ERP manual_sucursal (S001): ≈ $365.
   - Sin un CCF (código de generación) no se puede poner en el Anexo 3. El camino es bajar los DTE recibidos desde el portal de Hacienda o pedírselos a Constancia y cargarlos con `contabilidad_libro_importar(…, 'constancia')`.
-- **Pendiente:** importación automática de los ZIP de Serfinsa desde la carpeta de Drive antes del envío del día 5 (sin botón, decisión de Jose).
+- **Serfinsa desde Drive, sin botón (decisión de Jose):** los ZIP se dejan en la carpeta de Drive «Serfinsa DTEs Masivo».
+  - `mailer-contador.gs` tiene nuevas acciones `serfinsa_listar`, `serfinsa_leer` y `serfinsa_marcar`. Solo trabajan con archivos de esa carpeta y marcan cada archivo importado en su descripción.
+  - La Edge Function `anexos-contador-mensual` v3 importa esos archivos con `contabilidad_importar_dtes` antes de generar. Si algo falla, queda como aviso y el envío sigue.
+  - Corre el día 4 (cron `contabilidad-serfinsa-drive`, migración `20261212a`, `{solo_importar:true}`) y otra vez el día 5, en el envío.
+  - **Falta publicar la versión nueva del Apps Script, autorizar Drive y cargar los secrets.** Mientras tanto la importación solo deja el aviso. Dry-run nov OK: 784 compras, crédito 22,132.28.
 
 ## 11-Dic-2026 (2) — 💳 DTEs Serfinsa cargados al ERP: DCL 09 → casilla 161, CCF de comisión → DTEs de Compra
 - **Migración `20261211c_contabilidad_dcl_serfinsa`** (aplicada):

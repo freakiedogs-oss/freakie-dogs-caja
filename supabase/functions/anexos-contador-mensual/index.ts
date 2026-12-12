@@ -27,6 +27,15 @@
 // Destinatarios: public.contabilidad_config (nunca en el código).
 // Cada intento queda en public.contabilidad_envios.
 //
+// DTEs SERFINSA DESDE DRIVE (12-dic-2026): no hay botón de subida. Los ZIP de DTEs de
+// Serfinsa (CCF de comisión 03 y DCL 09 del anticipo 2 %) se dejan en la carpeta de Drive
+// «Serfinsa DTEs Masivo». Antes de generar, esta función le pide al mismo Apps Script
+// (acciones serfinsa_listar / serfinsa_leer / serfinsa_marcar) los archivos sin importar,
+// los carga con el RPC contabilidad_importar_dtes (idempotente: lo repetido se salta) y
+// marca el archivo en Drive. Corre en el envío del día 5 y en la pasada del día 4
+// ({ solo_importar: true }, cron contabilidad-serfinsa-drive). Un error acá no frena el
+// envío: queda como aviso en el correo.
+//
 // ESTADOS DE CUENTA (11-dic-2026): además de los 5 anexos, el ZIP lleva un XLSX por
 // cuenta bancaria con movimientos en el mes (ESTADO_CUENTA_<BANCO>_<YYYYMM>.xlsx),
 // desde el RPC contabilidad_estado_cuenta (migración 20261211b). Cuenta sin
@@ -109,6 +118,55 @@ async function enviarCorreo(p: { to: string[]; cc: string[]; subject: string; bo
   throw new Error("No hay canal de correo configurado (CONTADOR_MAILER_URL/SECRET o RESEND_API_KEY/FROM)");
 }
 
+async function gasPost(payload: Record<string, unknown>) {
+  const gasUrl = Deno.env.get("CONTADOR_MAILER_URL");
+  const gasSecret = Deno.env.get("CONTADOR_MAILER_SECRET");
+  if (!gasUrl || !gasSecret) throw new Error("Apps Script no configurado (CONTADOR_MAILER_URL/SECRET)");
+  const r = await fetch(gasUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret: gasSecret, ...payload }),
+    redirect: "follow",
+  });
+  const txt = await r.text();
+  // deno-lint-ignore no-explicit-any
+  let res: any = {};
+  try { res = JSON.parse(txt); } catch { /* HTML = error de despliegue */ }
+  if (!r.ok || !res.ok) throw new Error(`Apps Script ${payload.action}: ${res.error ?? `HTTP ${r.status} ${txt.slice(0, 160)}`}`);
+  return res;
+}
+
+type ImportSerfinsa = { archivos: number; docs: number; nuevos: Record<string, number>; avisos: string[] };
+
+/** Importa al ERP los ZIP de Serfinsa que haya en la carpeta de Drive y todavía no se importaron. */
+async function importarSerfinsaDrive(sb: Sb): Promise<ImportSerfinsa> {
+  const out: ImportSerfinsa = { archivos: 0, docs: 0, nuevos: {}, avisos: [] };
+  const { archivos } = await gasPost({ action: "serfinsa_listar" });
+  for (const a of (archivos ?? []) as { id: string; nombre: string; ruta: string }[]) {
+    try {
+      const { docs } = await gasPost({ action: "serfinsa_leer", id: a.id });
+      const lista = (docs ?? []) as unknown[];
+      const tot: Record<string, number> = {};
+      let rechazados = 0;
+      for (let i = 0; i < lista.length; i += 100) {
+        const { data, error } = await sb.rpc("contabilidad_importar_dtes", { p_docs: lista.slice(i, i + 100) });
+        if (error) throw new Error(error.message);
+        for (const [k, v] of Object.entries((data ?? {}) as Record<string, unknown>)) {
+          if (k === "rechazados") rechazados += Array.isArray(v) ? v.length : 0;
+          else if (typeof v === "number") tot[k] = (tot[k] ?? 0) + v;
+        }
+      }
+      for (const [k, v] of Object.entries(tot)) out.nuevos[k] = (out.nuevos[k] ?? 0) + v;
+      out.archivos++; out.docs += lista.length;
+      if (rechazados) out.avisos.push(`Serfinsa ${a.ruta}/${a.nombre}: ${rechazados} DTE rechazado(s) (receptor, ambiente o sin sello).`);
+      await gasPost({ action: "serfinsa_marcar", id: a.id, nota: `${lista.length} DTE · ${JSON.stringify(tot)}` });
+    } catch (e) {
+      out.avisos.push(`Serfinsa ${a.ruta}/${a.nombre}: no se pudo importar (${String((e as Error)?.message ?? e).slice(0, 200)}).`);
+    }
+  }
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "solo POST" }, 405);
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -118,7 +176,7 @@ Deno.serve(async (req) => {
   const { data: sec } = await sb.from("app_secretos").select("valor").eq("clave", "contab_anexos_secret").maybeSingle();
   if (!sec?.valor || req.headers.get("x-contab-secret") !== sec.valor) return json({ ok: false, error: "no autorizado" }, 401);
 
-  let body: { mes?: string; origen?: string; dry_run?: boolean } = {};
+  let body: { mes?: string; origen?: string; dry_run?: boolean; solo_importar?: boolean; importar?: boolean } = {};
   try { body = await req.json(); } catch { /* vacío */ }
   const mes = body.mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(body.mes) ? body.mes : mesAnteriorSV();
   const origen = body.origen === "manual" ? "manual" : "cron";
@@ -128,6 +186,14 @@ Deno.serve(async (req) => {
     const { error } = await sb.from("contabilidad_envios").insert({ periodo: mes, origen, ...fila });
     if (error) console.error("contabilidad_envios:", error.message);
   };
+
+  // 1) DTEs de Serfinsa que estén en la carpeta de Drive (no en dry_run, salvo importar:true).
+  let serf: ImportSerfinsa | null = null;
+  if (!body.dry_run || body.importar) {
+    try { serf = await importarSerfinsaDrive(sb); }
+    catch (e) { serf = { archivos: 0, docs: 0, nuevos: {}, avisos: [`No se pudo leer la carpeta de Serfinsa en Drive: ${String((e as Error)?.message ?? e).slice(0, 200)}`] }; }
+  }
+  if (body.solo_importar) return json({ ok: true, mes, serfinsa: serf });
 
   let destinatarios: string[] = [];
   try {
@@ -148,14 +214,14 @@ Deno.serve(async (req) => {
     const g = generarAnexosF07({ mes, cfDiario, emitidos, compras });
     const s = g.resumen as Record<string, number>;
     const ec = generarEstadosCuenta({ mes, movimientos });
-    const avisos = [...g.avisos, ...ec.avisos];
+    const avisos = [...g.avisos, ...ec.avisos, ...(serf?.avisos ?? [])];
     const estados = ec.estados.map((e) => ({
       nombre: e.nombre, cuenta: e.alias || e.banco, filas: e.filas, saldo_inicial: e.saldo_inicial,
       saldo_final: e.saldo_final, total_debitos: e.total_debitos, total_creditos: e.total_creditos, cuadra: e.cuadra,
     }));
 
     if (body.dry_run) {
-      return json({ ok: true, dry_run: true, mes, resumen: s, avisos,
+      return json({ ok: true, dry_run: true, mes, resumen: s, avisos, serfinsa: serf,
         archivos: g.archivos.map((a) => ({ nombre: a.nombre, filas: a.filas, total: a.total })), estados_cuenta: estados });
     }
 
@@ -184,6 +250,8 @@ Deno.serve(async (req) => {
         ? estados.map((e) => `  - ${e.nombre} (${e.cuenta}): ${e.filas} movimiento(s), saldo inicial ${usd(e.saldo_inicial)}, débitos ${usd(e.total_debitos)}, créditos ${usd(e.total_creditos)}, saldo final ${usd(e.saldo_final)}`)
         : [`  - Ninguna cuenta tiene movimientos cargados para el mes.`]),
       ...ec.avisos.map((t) => `  - ${t}`),
+      ...(serf && serf.archivos ? [``, `DTEs de Serfinsa importados desde Drive en esta corrida: ${serf.archivos} archivo(s), ${serf.docs} DTE.`] : []),
+      ...(serf?.avisos.length ? serf.avisos.map((t) => `  - ${t}`) : []),
       ``,
       `Resumen del mes:`,
       `  - Ventas sin IVA ni propina: ${usd(s.ventas_sin_iva_ni_propina)} (propina excluida: ${usd(s.propina)})`,
@@ -211,7 +279,7 @@ Deno.serve(async (req) => {
       ...estados.map((e) => ({ nombre: e.nombre, filas: e.filas, total: e.saldo_final })),
     ];
     await registrar({ canal, destinatarios: [...destinatarios, ...cc], archivos, resumen: { ...s, avisos, estados_cuenta: estados }, ok: true });
-    return json({ ok: true, mes, canal, archivos, resumen: s, avisos, estados_cuenta: estados });
+    return json({ ok: true, mes, canal, archivos, resumen: s, avisos, estados_cuenta: estados, serfinsa: serf });
   } catch (e) {
     const msg = String((e as Error)?.message ?? e).slice(0, 1000);
     await registrar({ destinatarios, ok: false, error: msg });
