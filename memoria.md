@@ -1,5 +1,19 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 12-Dic-2026 — 📒 Libro de compras fiscal: CCF de Angel + Gmail al ERP; análisis La Constancia/BEES
+- **Migraciones `20261211f_contabilidad_libro_compras` y `20261211i_contabilidad_libro_prevalece`** (aplicadas):
+  - Tabla `contabilidad_compras_libro`: el libro de compras verificado, con fuentes `libro_angel` (4,290 DTE ene–nov) y `gmail_sweep` (37 CCF que solo estaban en el correo). Los montos se guardan en positivo y las NC 05 se restan por tipo.
+  - Tabla `contabilidad_compras_excluidas`: 2 CCF anulados en Hacienda (AGROMARKET y SUPPLY COMPANY). Siguen activos en `compras_dte` para no tocar CxP/P&L, pero quedan fuera del F-07.
+  - `contabilidad_f07_compras`: si un código está en el libro, **la fila del libro reemplaza a la de `compras_dte`**. Por qué: muchas compras (BELCA, Lácteos del Corral…) se cargaron a mano en el ERP sin el JSON del DTE (sin receptor, IVA 0) y el filtro de receptor las dejaba fuera del F-07. Lo que no está en el libro sale de `compras_dte`, como antes.
+  - Carga con wrapper anon temporal + token de un uso. Ya se borró (`20261211g/h/j`, que no están en el repo).
+- **Verificado contra los A3 enviados:** el número de documentos coincide en todos los meses; en nov el ERP trae 1 más, una NC real de BELCA (4DFEE739…, IVA 126.58) que Angel no tenía. El crédito coincide al centavo en feb, abr, may y jun, y difiere en menos de $112 en los demás meses.
+- **La Constancia / BEES:** no hay ningún CCF de Constancia en 2026, ni en el ERP ni en el libro de Angel. El IVA estimado sin documento es ≈ $11,050 ene–dic, del cual ≈ $9,400 cae en ene–sep (dentro de la amnistía). Fuentes:
+  - `compras_bees` ene–may (carga manual): $7,505.68.
+  - Gmail jul–dic, 40 pedidos: $3,178.88; 37 de esos pedidos no están en el ERP.
+  - ERP manual_sucursal (S001): ≈ $365.
+  - Sin un CCF (código de generación) no se puede poner en el Anexo 3. El camino es bajar los DTE recibidos desde el portal de Hacienda o pedírselos a Constancia y cargarlos con `contabilidad_libro_importar(…, 'constancia')`.
+- **Pendiente:** importación automática de los ZIP de Serfinsa desde la carpeta de Drive antes del envío del día 5 (sin botón, decisión de Jose).
+
 ## 11-Dic-2026 (2) — 💳 DTEs Serfinsa cargados al ERP: DCL 09 → casilla 161, CCF de comisión → DTEs de Compra
 - **Migración `20261211c_contabilidad_dcl_serfinsa`** (aplicada):
   - Tabla `compras_dcl`: los DCL 09 van aparte porque su monto es la liquidación de ventas con tarjeta. En `compras_dte` habrían inflado CxP, el P&L y ~30 vistas.
@@ -9,7 +23,7 @@
 - **Carga (ene–nov 2026):** se agregaron 1,771 CCF (126 ya estaban) y 1,881 DCL, sin rechazos. Se cargaron con un wrapper anon temporal protegido por token de un solo uso (solo el hash en la base). Ese wrapper se borró al terminar con las migraciones `20261211d_tmp_import_serfinsa` y `20261211e_drop_tmp_import_serfinsa`, que no están en el repo a propósito.
 - **Verificado:** el anticipo por mes desde el ERP es igual al de los A6 (total $22,483.98). Al crédito del ERP todavía le faltan las compras que solo están en el libro de Angel o en Gmail (nov: 22,123 vs 23,689 en la hoja).
 - **Pendiente:**
-  - Botón en Libros Contables para subir el ZIP de Serfinsa de cada mes (llamaría a `contabilidad_importar_dtes`).
+  - ~~Botón para subir el ZIP de Serfinsa~~ → descartado: se importa solo desde la carpeta de Drive (ver 12-Dic).
   - Diciembre de Serfinsa.
   - 5 CCF Serfinsa de feb sin receptor ni número de control (58D5AC78…, 55B8F32C…, 53E8C1BE…, 57BB42B5…, 555F88F0…). Podrían duplicar a CCF reales de Drive (58D5AC78 tiene la misma fecha y monto que 9841D564): revisar e invalidar si corresponde.
 
