@@ -159,7 +159,10 @@ export function filasCompras({ compras = [] }) {
     .filter((r) => ['03', '05', '06'].includes(r.tipo))
     .map((r) => {
       const exe = num(r.exenta), grav = num(r.gravada)
-      return [fechaF07(r.fecha), '4', r.tipo, sinGuiones(r.cg), identProveedor(r), textoF07(r.proveedor_nombre).slice(0, 200),
+      // Clase (col. B): 4 = DTE (col. D = código de generación sin guiones); 2 = Formulario Único y
+      // 1 = imprenta (col. D = número del documento, p. ej. los CCF en papel de La Constancia).
+      const clase = ['1', '2', '4'].includes(String(r.clase ?? '')) ? String(r.clase) : '4'
+      return [fechaF07(r.fecha), clase, r.tipo, sinGuiones(r.cg), identProveedor(r), textoF07(r.proveedor_nombre).slice(0, 200),
         f2(exe), '0.00', '0.00', f2(grav), '0.00', '0.00', '0.00', f2(r.iva), f2(exe + grav), '',
         ...clasificacionRenta(r), '3']
     })
