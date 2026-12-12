@@ -16,6 +16,10 @@
   - Hoja «IVA 2026 v5».
   - v3 y la hoja v4 se movieron a «_versión anterior».
 - **Lista 2 de Angel (última):** 29 CCF más (abr 5, may 14, jun 10; IVA $1,934.03). Ninguno es de enero. 12 coincidían con filas de las fotos, que quedaron invalidadas. Abr–jun se regeneraron y se subieron a la carpeta v4.
+- **A8 rechazado por el portal ("Cálculo de monto de percepción no es correcto"):**
+  - El portal exige que la percepción sea el 1 % del monto sujeto. Tolera 1 centavo, que es lo que trae el redondeo del proveedor, y por eso enero pasó.
+  - Las filas con 2 centavos o más de diferencia (CCF de Constancia percibidos sobre parte del pedido, p. ej. 01CDS007400011264 con 7.30 sobre 790.54) ahora llevan monto sujeto = percepción ÷ 1 %. Está en `filasCasilla163` de `anexosF07.js`. Se corrigieron los ZIP de abr, jun y jul en la carpeta v4.
+  - **Pendiente:** redeploy de la edge `anexos-contador-mensual` con este cambio, antes del envío del 5-ene.
 - **Para la próxima lista de Angel:**
   1. Cruzarla por fecha y total contra `constancia_angel` y `fotos_cierre_constancia`.
   2. Insertar las nuevas e invalidar los duplicados de fotos.

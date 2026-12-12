@@ -192,8 +192,15 @@ export function correlativoControl(nc, fallback = '') {
 export function filasCasilla163({ compras = [] }) {
   return comprasUnicas(compras)
     .filter((r) => ['03', '05', '06'].includes(r.tipo) && num(r.percibido) > 0)
-    .map((r) => [identProveedor(r), fechaF07(r.fecha), r.tipo, '-', correlativoControl(r.nc, sinGuiones(r.cg)),
-      f2(r.gravada), f2(r.percibido), '', '8'])
+    .map((r) => {
+      // El portal valida percepción = 1 % del monto sujeto (tolera 1 centavo de redondeo). Si el
+      // proveedor percibió sobre una base distinta a la gravada (p. ej. La Constancia sobre parte del
+      // pedido), el monto sujeto es la base real: percepción ÷ 1 %.
+      const g = num(r.gravada), p = num(r.percibido)
+      const base = Math.abs(r2(g * 0.01) - p) >= 0.02 ? r2(p / 0.01) : g
+      return [identProveedor(r), fechaF07(r.fecha), r.tipo, '-', correlativoControl(r.nc, sinGuiones(r.cg)),
+        f2(base), f2(p), '', '8']
+    })
     .sort((a, b) => ordFecha(a[1]) - ordFecha(b[1]) || a[0].localeCompare(b[0]))
 }
 
