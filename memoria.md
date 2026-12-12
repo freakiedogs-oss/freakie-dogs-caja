@@ -1,5 +1,27 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 12-Dic-2026 (2) — 📸 Fotos de cierres de caja → libro de compras (La Constancia en papel + DTE sin registrar)
+- **Hallazgo:** La Constancia no emite DTE a Freakie. Entrega **CCF en papel (Formulario Único)**, que el Anexo 3 acepta con clase de documento **2** y el número del CCF en la col. D, sin código de generación ni sello (manual DGII F-07 V14, págs. 17-22). Las sucursales pagan en efectivo y suben la foto del CCF o del **recibo de cobranza**; el recibo trae el número del CCF que paga y el monto.
+- **Migración `20261212d`**:
+  - `contabilidad_compras_libro.clase_documento` (1/2/4).
+  - El importador acepta números de CCF en papel.
+  - `contabilidad_f07_compras` devuelve `clase`.
+  - `anexosF07.js` pone la clase en la col. B.
+  - Edge `anexos-contador-mensual` v4.
+- **Proceso:**
+  - Se descargaron las 2,489 fotos de egresos sin DTE (desde 24-mar). Corrí OCR (tesseract) y lectura de QR en el contenedor.
+  - 109 fotos candidatas de Constancia y 375 códigos DTE salieron del QR. 10 agentes en paralelo leyeron Constancia y los DTE que faltaban.
+- **Cargado (fuentes `fotos_cierre_constancia` y `fotos_cierre_dte`):**
+  - **67 CCF de La Constancia, IVA $3,658.44 + percepción $277.72 (mar–dic).** 11 tienen los montos exactos de la foto del CCF. Los otros 56 se **estimaron desde el recibo**: total ÷ 1.14 (≥ $114, con percepción) o ÷ 1.13, con la fecha del recibo o la del cierre. Jose decidió declararlos: prefiere corregir si Hacienda pregunta.
+  - **57 CCF pequeños de otros proveedores** (gasolineras, Despensa, Dicrigo…), IVA $190.39. Son QR que no estaban ni en el ERP ni en el libro de Angel.
+  - 11 fotos de Constancia no se pudieron leer; se le mandaron a Jose para que lea él el número de CCF.
+- **Otros arreglos:**
+  - Las NC 05 iban en negativo en los A3 y el portal las rechaza: ahora van en positivo.
+  - Drive: «✅ USAR ESTOS» tiene los ZIP corregidos de ene–nov. «✅ USAR ESTOS v2» tiene los de mar–nov con las fotos.
+- **Ojo:**
+  - Varias fotos de egresos son tickets del propio POS de Freakie (devoluciones, cortesías, propinas mal cobradas) subidos como gasto.
+  - Muchos recibos no coinciden con el monto del egreso: la caja registró pagos parciales.
+
 ## 12-Dic-2026 — 📒 Libro de compras fiscal: CCF de Angel + Gmail al ERP; análisis La Constancia/BEES
 - **Migraciones `20261211f_contabilidad_libro_compras` y `20261211i_contabilidad_libro_prevalece`** (aplicadas):
   - Tabla `contabilidad_compras_libro`: el libro de compras verificado, con fuentes `libro_angel` (4,290 DTE ene–nov) y `gmail_sweep` (37 CCF que solo estaban en el correo). Los montos se guardan en positivo y las NC 05 se restan por tipo.
