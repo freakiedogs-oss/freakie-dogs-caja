@@ -20,7 +20,7 @@
   - Drive: «✅ USAR ESTOS» tiene los ZIP corregidos de ene–nov. «✅ USAR ESTOS v2» tiene los de mar–nov con las fotos.
 - **Agregado después (12-dic, noche):**
   - Jose confirmó números: 01CDS002000010006, que ahora lleva los montos exactos de la foto del CCF, y 01CDS002000009544, nuevo, sacado de un recibo. Las fotos 01/06, 07 y 10 no se pueden leer: quedan para pedírselas a La Constancia.
-  - **11 CCF manuales de papel (clase 1) que mandó Angel:** 9 de María Teresa Bautista García (verduras, Nº 0112–0298, mar–may; la serie del talonario no se lee) y 2 del Laboratorio Monte Sinaí (08SD000C 0027 y 0034). IVA total $766.55, fuente `ccf_manual_angel`.
+  - **11 CCF manuales de papel (clase 1) que mandó Angel:** 9 de María Teresa Bautista García (verduras, Nº 0112–0298, mar–may; la serie del talonario no se lee) y 2 del Laboratorio Monte Sinaí (08SD000C 0027 y 0034). IVA total $606.81, fuente `ccf_manual_angel`.
   - Drive: «✅ USAR ESTOS v3 — ene a nov FINAL» tiene el juego completo; v1 y v2 se movieron a «_versión anterior».
 - **Ojo:**
   - Varias fotos de egresos son tickets del propio POS de Freakie (devoluciones, cortesías, propinas mal cobradas) subidos como gasto.
