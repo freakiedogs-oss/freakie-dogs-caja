@@ -20,6 +20,8 @@
   - El portal exige que la percepción sea el 1 % del monto sujeto. Tolera 1 centavo, que es lo que trae el redondeo del proveedor, y por eso enero pasó.
   - Las filas con 2 centavos o más de diferencia (CCF de Constancia percibidos sobre parte del pedido, p. ej. 01CDS007400011264 con 7.30 sobre 790.54) ahora llevan monto sujeto = percepción ÷ 1 %. Está en `filasCasilla163` de `anexosF07.js`. Se corrigieron los ZIP de abr, jun y jul en la carpeta v4.
   - **Pendiente:** redeploy de la edge `anexos-contador-mensual` con este cambio, antes del envío del 5-ene.
+- **Nov rechazado («verificar el total del Crédito Fiscal», línea 0):** el portal compara el total de la col. N con el 13 % de las gravadas. El DTE de La Cascada CFA9C48D… (19-nov) tenía `resumen.tributos` guardado como texto (JSON doble-codificado), así que el libro leía IVA 0. Era el único caso en `compras_dte`; se corrigió el dato (jsonb_set) y nov quedó con diferencia 0.00. Ojo con el ingestor: puede repetirse.
+- **Jun, línea 124 «Nombre en blanco»:** se puso PANADERIA TECLEÑA (NIT 05110902941019) en la fila de foto que no tenía nombre. El portal seguía marcándola; se le dio a Jose un plan B sin esa fila ($2.41).
 - **Para la próxima lista de Angel:**
   1. Cruzarla por fecha y total contra `constancia_angel` y `fotos_cierre_constancia`.
   2. Insertar las nuevas e invalidar los duplicados de fotos.
