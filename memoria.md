@@ -1,5 +1,25 @@
 # Memoria — Freakie Dogs ERP (caja / POS)
 
+## 12-Dic-2026 (3) — 📋 Lista de La Constancia de Angel (CCF físicos, Formulario Único)
+- Angel mandó `COMPRAS_LA_CONSTANCIA_-FREAKIE_2026.xlsx` con **94 CCF físicos (ene–sep), IVA $5,525.82 + percepción $421.95**. Vienen más: están revisando los documentos físicos.
+- **Identificador:** Angel usa el **número de Formulario Único** (p. ej. 9291764 = «21DS001U09291764»), no el número de CCF (01CDS…) que salía de las fotos. Se cargaron con fuente `constancia_angel` y clase 2. El NIT de su archivo traía un 0 de más; se usó 06142510021011.
+- **Duplicados:** 11 coincidían con filas de las fotos (misma fecha ±5 días y total ±$0.10, confirmado también por el FU leído en las fotos). Esas filas de `fotos_cierre_constancia` quedaron `invalidado = true`, porque prevalecen las cifras de Angel. Un cruce más laxo (±$1, ±15 días) no encontró más.
+- **Resultado (verificado ERP = archivos):**
+
+  | Mes | Ene | Feb | Mar | Abr | May | Jun | Jul | Ago | Sep |
+  |---|---|---|---|---|---|---|---|---|---|
+  | Crédito | 26,388.77 | 21,320.06 | 28,370.14 | 23,850.24 | 23,378.50 | 24,570.38 | 31,566.82 | 33,896.73 | 22,821.57 |
+
+  **IVA a pagar ene–sep: $5,762.50** (feb 2,445.86 · mar 375.31 · abr 1,223.05 · may 1,718.28). Oct–nov = 0, y pasan $3,598.55 de remanente a diciembre.
+- **Drive:**
+  - «✅ USAR ESTOS v4» tiene ene–nov completo.
+  - Hoja «IVA 2026 v5».
+  - v3 y la hoja v4 se movieron a «_versión anterior».
+- **Para la próxima lista de Angel:**
+  1. Cruzarla por fecha y total contra `constancia_angel` y `fotos_cierre_constancia`.
+  2. Insertar las nuevas e invalidar los duplicados de fotos.
+  3. Regenerar con `regen/gen.mjs` (scratchpad) o desde Libros Contables.
+
 ## 12-Dic-2026 (2) — 📸 Fotos de cierres de caja → libro de compras (La Constancia en papel + DTE sin registrar)
 - **Hallazgo:** La Constancia no emite DTE a Freakie. Entrega **CCF en papel (Formulario Único)**, que el Anexo 3 acepta con clase de documento **2** y el número del CCF en la col. D, sin código de generación ni sello (manual DGII F-07 V14, págs. 17-22). Las sucursales pagan en efectivo y suben la foto del CCF o del **recibo de cobranza**; el recibo trae el número del CCF que paga y el monto.
 - **Migración `20261212d`**:
