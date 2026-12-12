@@ -15,6 +15,7 @@
   - «✅ USAR ESTOS v4» tiene ene–nov completo.
   - Hoja «IVA 2026 v5».
   - v3 y la hoja v4 se movieron a «_versión anterior».
+- **Lista 2 de Angel (última):** 29 CCF más (abr 5, may 14, jun 10; IVA $1,934.03). Ninguno es de enero. 12 coincidían con filas de las fotos, que quedaron invalidadas. Abr–jun se regeneraron y se subieron a la carpeta v4.
 - **Para la próxima lista de Angel:**
   1. Cruzarla por fecha y total contra `constancia_angel` y `fotos_cierre_constancia`.
   2. Insertar las nuevas e invalidar los duplicados de fotos.
